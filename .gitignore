@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.ruff_cache/
+.coverage
+/.telemetry-cache/
+/frontend/node_modules/
+/frontend/dist/
+.env
+.env.*
