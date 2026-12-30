@@ -1,0 +1,113 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createServer } from "vite";
+
+const vite = await createServer({
+  server: { middlewareMode: true, hmr: false },
+  appType: "custom",
+  optimizeDeps: { noDiscovery: true, include: [] },
+});
+const { position, reading, latest, validateTelemetry } =
+  await vite.ssrLoadModule("/src/replay/Telemetry.tsx");
+const { frame } = await vite.ssrLoadModule("/src/replay/engine.ts");
+const { validateResponse } = await vite.ssrLoadModule("/src/services/api.ts");
+await vite.close();
+
+test("position interpolates a short gap and can rewind", () => {
+  const xy = [
+    [100, 10, 40],
+    [500, 50, 20],
+  ];
+  assert.deepEqual(position(xy, 500), { x: 50, y: 20 });
+  assert.deepEqual(position(xy, 300), { x: 30, y: 30 });
+  assert.deepEqual(position(xy, 100), { x: 10, y: 40 });
+});
+test("location outages do not turn into straight-line shortcuts", () => {
+  const xy = [
+    [0, 0, 0],
+    [1500, 20, 40],
+  ];
+  for (const t of [-1, 500, 1501]) assert.equal(position(xy, t), null);
+  assert.equal(position([], 0), null);
+});
+test("Austria crossing uses the earlier reading even when the next is closer", () => {
+  const values = [
+    [3048173, 277, 100, 0, 7, 11014],
+    [3048333, 279, 100, 0, 7, 11068],
+  ];
+  assert.equal(latest(values, 3048318), 0);
+  assert.equal(reading(values, 3048318)[1], 277);
+  assert.equal(reading(values, 3048333)[1], 279);
+});
+test("stale and unavailable readings are blank", () => {
+  assert.equal(reading([], 0), null);
+  assert.equal(reading([[400, 120]], 300), null);
+  assert.equal(reading([[400, 120]], 1401), null);
+});
+
+test("malformed responses are rejected before rendering", () => {
+  for (const [route, value] of Object.entries({
+    replay: [{ number: 1, laps: [] }],
+    predict: { history: [] },
+    strategy: {
+      feasible_plans: 1,
+      pit_cost_s: 21,
+      next_stop_lap: 8,
+      stints: [{ compound: "HARD", end_lap: 8 }],
+    },
+    simulate: { outcomes: [] },
+    races: [],
+    drivers: [{ driver_number: 1 }],
+    backtest: {},
+  }))
+    assert.throws(() => validateResponse(route, value));
+});
+test("a bad trace is isolated and wrong sessions are rejected", () => {
+  const good = { xy: [[0, 1, 1]], sensors: [[15, 100, 100, 0, 3, 6000]] };
+  const data = {
+    session: 9550,
+    track: [
+      [0, 0],
+      [1, 2],
+      [2, 1],
+    ],
+    reference: { number: 1, lap: 2 },
+    cars: { 1: good, 2: { xy: [null], sensors: [] } },
+  };
+  assert.deepEqual(validateTelemetry(data, 9550).cars, { 1: good });
+  assert.equal(validateTelemetry(data, 9480), null);
+  assert.equal(validateTelemetry({ ...data, cars: {} }, 9550), null);
+});
+test("10,000 seeded random seeks agree with a linear search, including gaps", () => {
+  let seed = 4789;
+  const random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 2 ** 32;
+  };
+  let end = 0;
+  const laps = Array.from({ length: 70 }, (_, i) => {
+    const start = end + (i % 7 === 0 ? 500 : 0);
+    end = start + 60000 + Math.floor(random() * 40000);
+    return { lap: i + 1, start_ms: start, end_ms: end };
+  });
+  const car = { number: 1, laps };
+  const xy = laps.map((l) => [l.end_ms, 10, 12]);
+  for (let i = 0; i < 10000; i++) {
+    const t = i < 70 ? laps[i].end_ms : Math.floor(random() * (end + 5000));
+    const f = frame(car, t);
+    assert.equal(
+      f.active,
+      laps.find((l) => l.start_ms <= t && l.end_ms > t),
+    );
+    assert.equal(
+      f.last,
+      laps.findLast((l) => l.end_ms <= t),
+    );
+    assert.equal(f.ended, t >= end);
+    assert.ok(f.fraction >= 0 && f.fraction < 1);
+    assert.equal(
+      latest(xy, t),
+      xy.findLastIndex((r) => r[0] <= t),
+    );
+  }
+});

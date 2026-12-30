@@ -1,0 +1,4 @@
+stops,tyres,pit_laps,total_s,feasible,ties,gap_s
+1,MEDIUM / HARD,25,5603.573,20,2,2.137
+2,SOFT / MEDIUM / MEDIUM,"17, 37",5601.436,8880,3,0.0
+3,SOFT / SOFT / MEDIUM / MEDIUM,"13, 27, 42",5608.804,369696,12,7.368

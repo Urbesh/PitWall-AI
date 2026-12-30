@@ -1,0 +1,29 @@
+lap,compound,age,source,weight,baseline_s,driving_s,pit_s
+44,HARD,20,interpolation,0.2,70.969,70.91851206505298,0.0
+45,HARD,21,interpolation,0.4,71.03399999999999,70.93302413010596,0.0
+46,HARD,22,interpolation,0.6,71.099,70.94753619515896,0.0
+47,HARD,23,interpolation,0.8,71.164,70.96204826021194,0.0
+48,HARD,24,XGBoost endpoint,1.0,71.229,70.97656032526493,0.0
+49,HARD,25,assumed wear after endpoint,1.0,71.294,71.04156032526492,0.0
+50,HARD,26,assumed wear after endpoint,1.0,71.359,71.10656032526492,21.0
+51,MEDIUM,0,fresh-set assumption,0.0,69.219,69.219,0.0
+52,MEDIUM,1,fresh-set assumption,0.0,69.319,69.319,0.0
+53,MEDIUM,2,fresh-set assumption,0.0,69.419,69.419,0.0
+54,MEDIUM,3,fresh-set assumption,0.0,69.51899999999999,69.51899999999999,0.0
+55,MEDIUM,4,fresh-set assumption,0.0,69.619,69.619,0.0
+56,MEDIUM,5,fresh-set assumption,0.0,69.719,69.719,0.0
+57,MEDIUM,6,fresh-set assumption,0.0,69.819,69.819,0.0
+58,MEDIUM,7,fresh-set assumption,0.0,69.919,69.919,0.0
+59,MEDIUM,8,fresh-set assumption,0.0,70.01899999999999,70.01899999999999,0.0
+60,MEDIUM,9,fresh-set assumption,0.0,70.119,70.119,0.0
+61,MEDIUM,10,fresh-set assumption,0.0,70.219,70.219,0.0
+62,MEDIUM,11,fresh-set assumption,0.0,70.319,70.319,0.0
+63,MEDIUM,12,fresh-set assumption,0.0,70.419,70.419,0.0
+64,MEDIUM,13,fresh-set assumption,0.0,70.51899999999999,70.51899999999999,0.0
+65,MEDIUM,14,fresh-set assumption,0.0,70.619,70.619,0.0
+66,MEDIUM,15,fresh-set assumption,0.0,70.719,70.719,0.0
+67,MEDIUM,16,fresh-set assumption,0.0,70.819,70.819,0.0
+68,MEDIUM,17,fresh-set assumption,0.0,70.919,70.919,0.0
+69,MEDIUM,18,fresh-set assumption,0.0,71.01899999999999,71.01899999999999,0.0
+70,MEDIUM,19,fresh-set assumption,0.0,71.119,71.119,0.0
+71,MEDIUM,20,fresh-set assumption,0.0,71.219,71.219,0.0

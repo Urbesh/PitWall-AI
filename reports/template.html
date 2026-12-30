@@ -1,0 +1,59 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PitWall AI | Bahrain 2024</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1040px;background:#0b111b;color:#f4f7ff;font:16px/1.55 system-ui;padding:5vw 5%}header,section,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{font-size:14px;letter-spacing:2px;font-weight:800;border-bottom:1px solid #334152;padding-bottom:18px}
+i{color:#60edc1}h1{font-size:clamp(32px,5vw,54px);letter-spacing:-.05em;line-height:1.1;margin-bottom:10px}
+p,small,footer{color:#acbbcd}select{background:#172334;color:white;font:inherit;padding:8px;border-radius:6px}
+section{display:grid;grid-template-columns:repeat(3,1fr);margin:24px 0}
+article,main{background:#131e2c;border:1px solid #2a3749;border-radius:12px;padding:18px}
+strong{display:block;font-size:clamp(20px,3vw,30px);font-variant-numeric:tabular-nums}
+svg{width:100%;margin-top:20px}text{fill:#b9c9da;font:14px system-ui}
+table{width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums}td,th{padding:8px;border-bottom:1px solid #314154}
+summary{cursor:pointer;margin:18px 0}footer{margin:24px 0;font-size:14px}
+@media(max-width:600px){section{grid-template-columns:1fr}article{display:flex;justify-content:space-between;align-items:center;padding:10px}main{padding:10px}text{font-size:20px}table{font-size:12px}td,th{padding:4px}}
+</style>
+<header><i>/// PITWALL AI</i> BAHRAIN · 2024</header>
+<h1>Can tyre data beat the last lap?</h1>
+<p>Mean absolute error across <span id="count"></span> held-out laps, starting at lap 41. Lower is better.</p>
+<section id="scores"></section>
+<main><nav><b>Lap time · seconds</b><label>Car <select id="car"></select></label></nav>
+<svg id="plot" viewBox="0 0 760 270" role="img" aria-label="Actual and predicted times for each eligible lap. Exact values in the table below."></svg>
+<nav><b style="color:#60edc1">● Actual</b><b style="color:#ffb467">● Pace + tyres</b><small>Race lap →</small></nav>
+<details><summary>Inspect this car’s predictions</summary>
+<table><thead><tr><th>Lap</th><th>Tyre</th><th>Age</th><th>Actual</th><th>Last lap</th><th>Model</th></tr></thead><tbody id="values"></tbody></table></details></main>
+<footer>Each prediction uses the previous observed lap. Gaps mark excluded laps. The model uses lap number, previous time, tyre age and compound. This single-race experiment cannot tell us whether a different pit stop would have been faster. Data from OpenF1 · Independent educational project.</footer>
+<script>
+const rows=/*DATA*/[];
+const byId=id=>document.getElementById(id);
+byId('count').textContent=rows.length;
+for(const key of ['Last lap','Pace','Pace + tyres']){
+ const mae=rows.reduce((s,r)=>s+Math.abs(r[key]-r.lap_duration),0)/rows.length;
+ byId('scores').innerHTML+='<article>'+key+'<strong>'+mae.toFixed(3)+' s</strong></article>';
+}
+const car=byId('car');
+for(const n of new Set(rows.map(r=>r.driver_number)))car.add(new Option('#'+n,n));
+function draw(){
+ const a=rows.filter(r=>r.driver_number===Number(car.value));
+ const times=a.flatMap(r=>[r.lap_duration,r['Pace + tyres']]);
+ const lo=Math.floor(Math.min(...times)),hi=Math.ceil(Math.max(...times))+.1;
+ const x=r=>70+41*r.lap_number-41*41,y=t=>225-200*(t-lo)/(hi-lo);
+ let svg='';
+ for(let i=0;i<=4;i++){
+  let t=lo+(hi-lo)*i/4;
+  svg+='<path stroke="#344356" d="M62 '+y(t)+'H746"/><text x="2" y="'+(y(t)+5)+'">'+t.toFixed(1)+'</text>';
+ }
+ for(let n=41;n<=57;n+=2)svg+='<text text-anchor="middle" x="'+x({lap_number:n})+'" y="253">'+n+'</text>';
+ for(const [k,c] of [['lap_duration','#60edc1'],['Pace + tyres','#ffb467']]){
+  a.forEach((r,i)=>{
+   const prev=a[i-1];
+   if(prev && prev.lap_number+1===r.lap_number)svg+='<path stroke="'+c+'" stroke-width="2" d="M'+x(prev)+' '+y(prev[k])+'L'+x(r)+' '+y(r[k])+'"/>';
+   svg+='<circle fill="'+c+'" cx="'+x(r)+'" cy="'+y(r[k])+'" r="4"><title>Lap '+r.lap_number+' · '+r[k].toFixed(3)+' s</title></circle>';
+  });
+ }
+ byId('plot').innerHTML=svg;
+ byId('values').innerHTML=a.map(r=>'<tr>'+[r.lap_number,r.compound,r.age,r.lap_duration.toFixed(3),r['Last lap'].toFixed(3),r['Pace + tyres'].toFixed(3)].map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('');
+}
+car.onchange=draw;draw();
+</script></html>

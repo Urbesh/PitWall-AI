@@ -1,0 +1,286 @@
+.replayGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 16px;
+  margin: 16px 0;
+}
+.map {
+  background:
+    radial-gradient(#303744 1px, transparent 1px) 0 0/18px 18px,
+    #12171e;
+  text-align: center;
+}
+.mapTop,
+.transport,
+.raceTabs,
+.jump {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.mapTop {
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+.map > svg {
+  max-height: 420px;
+}
+.transport {
+  justify-content: center;
+}
+.transport select {
+  width: auto;
+  margin: 0;
+  padding: 8px;
+}
+.replay button {
+  padding: 9px 14px;
+  color: #e7ecf5;
+  background: #222933;
+  border: 1px solid #343b46;
+}
+.replay button[aria-pressed="true"],
+.replay .go {
+  background: #ff563b;
+  color: #100e0d;
+  border-color: #ff563b;
+}
+.replay button[aria-pressed="true"] small {
+  color: #100e0d;
+}
+.transport button {
+  display: grid;
+  place-items: center;
+  padding: 9px;
+}
+.transport svg {
+  width: 18px;
+  height: 18px;
+}
+.replay button:disabled {
+  opacity: 0.4;
+}
+.roster > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.roster button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 8px 6px;
+  font-size: 12px;
+}
+.roster small {
+  font-size: 11px;
+}
+.roster .tyre {
+  width: 21px;
+  height: 21px;
+  border-width: 2px;
+  font-size: 10px;
+}
+.replayNotes p {
+  line-height: 1.65;
+  margin-bottom: 5px;
+}
+.replayNotes b {
+  color: white;
+}
+.replayNotes h2 {
+  flex-wrap: wrap;
+}
+.jump button {
+  font-size: 13px;
+  padding: 7px 10px;
+}
+@media (max-width: 950px) {
+  header .wrap {
+    flex-direction: column;
+    padding-top: 14px;
+    gap: 0;
+  }
+  header small {
+    display: none;
+  }
+  nav {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0;
+  }
+  nav button {
+    font-size: 12px;
+    padding: 13px 8px;
+  }
+  .replayGrid {
+    grid-template-columns: 1fr;
+  }
+  .roster > div {
+    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  }
+  .map {
+    padding: 12px;
+  }
+  .mapTop small,
+  .map > small {
+    font-size: 11px;
+  }
+  .raceTabs button {
+    padding: 7px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 460px) {
+  nav {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .roster > div {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+.instruments {
+  display: grid;
+  grid-template-columns: 1.25fr 0.7fr 1fr 1.65fr 2fr;
+  gap: 24px;
+  align-items: center;
+  margin-top: 16px;
+  padding: 17px 24px;
+  font-variant-numeric: tabular-nums;
+}
+.instruments strong {
+  font-size: 29px;
+}
+.instruments .signal strong {
+  color: var(--red);
+}
+.instruments small,
+.pedals {
+  font-size: 11px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.pedals b {
+  float: right;
+}
+.rail {
+  margin-top: 5px;
+  height: 6px;
+  background: #343945;
+  overflow: hidden;
+  border-radius: 4px;
+}
+.rail div {
+  height: 100%;
+  background: #52dbb0;
+}
+.rail:last-child div {
+  background: var(--red);
+}
+.rail + div {
+  margin-top: 12px;
+}
+.spark svg {
+  display: block;
+  width: 100%;
+  height: 57px;
+}
+@media (max-width: 800px) {
+  .instruments {
+    grid-template-columns: 1.3fr 0.65fr 1fr;
+    gap: 15px;
+    padding: 15px;
+  }
+  .instruments strong {
+    font-size: 22px;
+  }
+  .spark {
+    grid-column: span 2;
+  }
+  .instruments small,
+  .pedals {
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+}
+
+.replay .raceTabs,
+.replay .jump {
+  gap: 0;
+}
+.replay .raceTabs button,
+.jump button {
+  border-radius: 0;
+  background: #191c1f;
+  border-color: var(--line);
+  font-family: var(--mono);
+  font-weight: 400;
+}
+.replay .raceTabs button[aria-pressed="true"],
+.jump button[aria-pressed="true"] {
+  background: #f2f1ec;
+  color: #101214;
+}
+.roster > div {
+  gap: 2px 8px;
+}
+.roster button {
+  border: none;
+  border-top: 1px solid #34383b;
+  background: transparent;
+  border-radius: 0;
+  min-height: 41px;
+}
+.roster button:not([aria-pressed="true"]):hover {
+  background: #292d32;
+}
+.roster b,
+.mapTop,
+.transport select {
+  font-family: var(--mono);
+}
+.map {
+  background:
+    radial-gradient(#34383d 1px, transparent 1px) 0 0/18px 18px,
+    #121518;
+}
+.transport select {
+  appearance: auto;
+}
+.instruments {
+  border-top: 2px solid var(--red);
+}
+@media (max-width: 500px) {
+  nav {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .replay .raceTabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .raceTabs button {
+    min-height: 38px;
+  }
+  .transport {
+    gap: 4px;
+  }
+  .transport button {
+    padding: 8px;
+  }
+  .transport select {
+    padding: 6px;
+  }
+  .roster > div {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .instruments {
+    gap: 10px;
+  }
+  .jump button {
+    min-height: 38px;
+  }
+}

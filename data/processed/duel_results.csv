@@ -1,0 +1,7 @@
+scenario,ver_box,nor_box,after_out_laps,gap_after_out_s,gap_lap30_s,ahead
+Undercut,28,26,29,-1.465,-1.265,NOR
+Cover next lap,27,26,28,0.085,0.285,VER
+Same lap,26,26,27,1.67,1.67,VER
+Undercut in traffic,28,26,29,0.535,0.735,VER
+Overcut,26,28,29,4.545,4.345,VER
+Overcut with VER delayed,26,28,29,-0.455,-0.655,NOR
