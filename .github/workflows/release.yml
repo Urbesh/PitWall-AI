@@ -37,7 +37,9 @@ jobs:
           set -euo pipefail
           docker run -d --name candidate --read-only --tmpfs /tmp:rw,size=128m --cap-drop=ALL --security-opt=no-new-privileges --pids-limit=256 -p 127.0.0.1:8000:8000 pitwall:$GITHUB_SHA
           trap 'docker logs candidate; docker rm -f candidate' EXIT
-          curl -fsS --retry 30 --retry-delay 3 --retry-connrefused --max-time 5 http://127.0.0.1:8000/ready
+          # Docker can reset connections before Uvicorn finishes loading the model.
+          curl -fsS --retry 30 --retry-delay 3 --retry-all-errors \
+            --retry-max-time 90 --max-time 5 http://127.0.0.1:8000/ready
           uv run --frozen python scripts/verify_release.py --url http://127.0.0.1:8000
       - if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         run: docker save pitwall:$GITHUB_SHA | gzip > release.tar.gz
