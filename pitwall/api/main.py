@@ -9,6 +9,7 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from pitwall.evaluation import backtest
+from pitwall.api.weekend import router as weekend_router
 from pitwall.strategy import monte_carlo as mc
 from pitwall.data.collect import SESSION
 from pitwall.paths import DATA, RAW, TELEMETRY
@@ -36,6 +37,9 @@ async def startup(app: FastAPI):
 
     state = app.state
     typical, state.biases, state.model = backtest.inputs()
+    state.typical = typical
+    state.residuals = {name: block.error_s.to_numpy()
+                       for name, block in pd.read_csv(DATA / "hybrid_errors.csv").groupby("compound")}
     state.rows, state.drivers, state.history = {}, {}, {}
     state.replays = {}
     for session in SCHEDULE:
@@ -52,6 +56,9 @@ async def startup(app: FastAPI):
 
 app = FastAPI(title="PitWall AI", version="1.0", lifespan=startup,
               description="Historical 2024 replay and a hypothetical Bahrain duel.")
+
+
+app.include_router(weekend_router)
 
 
 @app.exception_handler(RequestValidationError)

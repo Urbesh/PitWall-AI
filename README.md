@@ -1,5 +1,7 @@
 # PitWall AI
 
+[Race weekend guide](docs/race-weekend.md) · Start the timing monitor with `uv run python -m pitwall.weekend` after building the dashboard. Choose recorded timing or sign in to OpenF1 for live access.
+
 **When should a Formula 1 driver pit, and how much confidence should we put in that call?** PitWall AI explores that question with historical 2024 timing, a five-lap XGBoost pace model, a constrained tyre strategy simulator and a replay dashboard. This is an independent educational project.
 
 [Notebook index](notebooks/README.md) · [How the model works](docs/methodology.md) · [Development journal](docs/progress.md) · [Reproduce results](docs/reproduction.md) · [Architecture and data](docs/architecture.md)

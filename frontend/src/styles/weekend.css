@@ -1,0 +1,167 @@
+header .wrap nav {
+  gap: 0;
+}
+.weekend {
+  --ink: #c6cdd1;
+}
+.wk-options {
+  display: flex;
+  gap: 4px;
+}
+.wk-options button:not([aria-pressed="true"]) {
+  background: var(--line);
+  color: white;
+}
+.wk-top,
+.wk-board h2 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.wk-top {
+  margin: 24px 0;
+}
+.weekend h2 {
+  margin: 8px 0;
+  font: italic 700 28px var(--display);
+}
+.wk-top h2 {
+  font-size: 38px;
+}
+.wk-tag,
+.wk-clock,
+.weekend time {
+  font: 600 13px var(--mono);
+  text-transform: uppercase;
+  color: #ffc36b;
+}
+.wk-tag.live {
+  color: #69efa7;
+}
+.wk-tag.demo {
+  color: #83c8ff;
+}
+.wk-clock {
+  text-align: right;
+  color: white;
+  font-size: 18px;
+}
+.wk-clock small {
+  display: block;
+  margin-top: 7px;
+}
+.wk-note,
+.wk-board,
+.weekend aside > div {
+  padding: 18px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.wk-note {
+  border-left: 3px solid #ffbc64;
+}
+.wk-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 310px;
+  gap: 16px;
+  align-items: start;
+}
+.weekend aside {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.weekend aside p,
+.wk-caption {
+  color: var(--ink);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.weekend aside strong {
+  font: italic 700 32px var(--display);
+  color: var(--red);
+}
+.weekend input {
+  display: block;
+  width: 100%;
+  margin: 12px 0;
+  accent-color: var(--red);
+}
+.wk-board th,
+.wk-board td {
+  padding: 9px 5px;
+  white-space: nowrap;
+}
+.wk-board tr.selected {
+  background: #ff593c18;
+  box-shadow: inset 3px 0 var(--red);
+}
+.wk-board tbody tr {
+  cursor: pointer;
+}
+.wk-board button {
+  font: 600 14px var(--mono);
+  padding: 4px;
+  background: none;
+  color: white;
+}
+.wk-board b {
+  color: #eee;
+}
+.wk-board b[data-compound="MEDIUM"] {
+  color: #ffdb45;
+}
+.wk-board b[data-compound="SOFT"] {
+  color: #ff6150;
+}
+.wk-board h2 small {
+  font: 12px Inter;
+  color: var(--muted);
+}
+@media (max-width: 950px) {
+  .wk-layout {
+    grid-template-columns: 1fr;
+  }
+  .weekend aside {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .weekend aside {
+    grid-template-columns: 1fr;
+  }
+  .wk-board {
+    padding: 8px;
+  }
+  .wk-board td,
+  .wk-board th {
+    padding: 8px 2px;
+    font-size: 11px;
+  }
+  .wk-board button {
+    font-size: 12px;
+  }
+  .wk-board tr > :last-child {
+    display: none;
+  }
+  .wk-options button {
+    padding: 12px 9px;
+  }
+  .wk-clock {
+    text-align: left;
+  }
+  .wk-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 500px) {
+  header .wrap nav button:last-child {
+    grid-column: span 2;
+  }
+  .wk-board tr > :nth-child(5) {
+    display: none;
+  }
+}

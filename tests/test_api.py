@@ -16,7 +16,9 @@ class TestAPI(unittest.TestCase):
     def test_ready(self):
         self.assertEqual(self.client.get("/health").json()["replay_sessions"], 5)
         self.assertEqual(self.client.get("/docs").status_code, 200)
-        self.assertEqual(len(self.client.get("/openapi.json").json()["paths"]), 9)
+        paths = self.client.get("/openapi.json").json()["paths"]
+        self.assertEqual(len(paths), 10)
+        self.assertIn("/weekend", paths)
 
     def test_discovery(self):
         races = self.client.get("/races").json()

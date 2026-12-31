@@ -6,14 +6,21 @@ import { Flag } from "lucide-react";
 import { Strategy } from "./views/Strategy";
 import { Duel } from "./views/Duel";
 import { Backtests } from "./views/Backtests";
+import { Weekend } from "./views/Weekend";
 import { api, type Race } from "./services/api";
 import "@fontsource/inter/latin-400.css";
 import "@fontsource/inter/latin-600.css";
 import "@fontsource/barlow-condensed/latin-700-italic.css";
 import "./styles/style.css";
-const tabs = ["Race strategy", "Race replay", "Duel simulator", "Backtests"];
+const tabs = [
+  "Race strategy",
+  "Race replay",
+  "Duel simulator",
+  "Backtests",
+  "Race weekend",
+];
 function App() {
-  const [tab, setTab] = useState(0);
+  const [tab, setTab] = useState(location.hash.startsWith("#weekend") ? 4 : 0);
   return (
     <>
       <header>
@@ -33,7 +40,7 @@ function App() {
               </button>
             ))}
           </nav>
-          <small>2024 SEASON</small>
+          <small>{tab === 4 ? "OPENF1" : "2024 SEASON"}</small>
         </div>
       </header>
       <main className="wrap">
@@ -44,7 +51,11 @@ function App() {
           </div>
           <small>
             <Flag size={14} />{" "}
-            {tab === 2 ? "Hypothetical duel" : "Historical replay"}
+            {tab === 4
+              ? "Timing monitor"
+              : tab === 2
+                ? "Hypothetical duel"
+                : "Historical replay"}
           </small>
         </div>
         {tab === 0 ? (
@@ -61,6 +72,8 @@ function App() {
           </Load>
         ) : tab === 2 ? (
           <Duel />
+        ) : tab === 4 ? (
+          <Weekend />
         ) : (
           <Backtests />
         )}

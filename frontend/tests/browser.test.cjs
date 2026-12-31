@@ -6,6 +6,9 @@ const { chromium } = require("playwright-core"),
     const p = await b.newPage({ viewport: { width: 1330, height: 920 } });
     p.setDefaultTimeout(18000);
     const errors = [];
+    p.on("response", (r) => {
+      if (r.status() >= 400) console.log(r.status(), r.url());
+    });
     p.on("pageerror", (e) => errors.push(e.message));
     const click = (name) =>
       p.getByRole("button", { name, exact: true }).click();
@@ -38,7 +41,7 @@ const { chromium } = require("playwright-core"),
         if (width === 375 || width === 1330) await snap(name + width);
       }
     };
-    await p.goto("http://127.0.0.1:5173");
+    await p.goto(process.env.PITWALL_URL || "http://127.0.0.1:5173");
     await p.locator(".hero").waitFor();
     await p.evaluate(() => document.fonts.ready);
     await check("Strategy");
@@ -122,6 +125,28 @@ const { chromium } = require("playwright-core"),
     await p.unroute("**/api/predict");
     await click("Retry");
     await p.locator(".hero").waitFor();
+    await click("Race weekend");
+    await click("Try Austria 2024");
+    await p.getByText("RECORDED · 6×").waitFor();
+    await p.locator(".ml-box").waitFor();
+    await p.getByText("Plan stability").waitFor();
+    assert.equal(await p.locator(".wk-board tbody tr").count(), 20);
+    await p.locator(".wk-board tbody button").nth(1).click();
+    await p.getByText(/Undercut/).first().waitFor();
+    await p.getByLabel("Pit scenario").selectOption("SC");
+    await p.getByText(/SC · Next stop scenario/).waitFor();
+    await p.getByText(/13.2 s pit loss next lap/).waitFor();
+    await p.getByLabel("Assumed pit loss").press("End");
+    await p.getByText(/Assumed pit loss · 40 s/).waitFor();
+    await p.getByText(/24.0 s pit loss next lap/).waitFor();
+    await p.getByLabel("Pit scenario").selectOption("AUTO");
+    await p.getByText(/Undercut/).first().waitFor();
+    await check("Weekend");
+    await p.route("**/api/weekend?demo=false**", (route) => route.abort());
+    await click("Live timing");
+    await p.getByText(/Dashboard disconnected/).waitFor();
+    assert.equal(await p.locator(".wk-board").count(), 0);
+    assert.equal(await p.locator(".ml-panel").count(), 0);
     assert.deepEqual(errors, []);
     console.log("PASS");
   } finally {

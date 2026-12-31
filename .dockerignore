@@ -1,0 +1,13 @@
+**
+!pyproject.toml
+!uv.lock
+!data/
+!models/
+!pitwall/
+!frontend/
+frontend/dist/
+frontend/node_modules/
+**/__pycache__/
+**/.env*
+**/.npmrc
+**/*.pyc
