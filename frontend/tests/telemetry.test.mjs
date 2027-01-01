@@ -111,3 +111,30 @@ test("10,000 seeded random seeks agree with a linear search, including gaps", ()
     );
   }
 });
+test("pit transit, stationary service and sector splits survive seeking", () => {
+  const v = { lap: 1, entry: 95000, end: 115000, hold: 2400, kind: "IN PIT" };
+  const car = {
+    number: 11,
+    retired: true,
+    splits: [0.32, 0.7],
+    visits: [v],
+    laps: [
+      { lap: 1, start_ms: 0, end_ms: 100000, sectors: [31000, 41000, 28000] },
+      { lap: 2, start_ms: 100000, end_ms: 210000, out: true },
+    ],
+  };
+  assert.equal(frame(car, 31000).fraction, 0.32);
+  assert.equal(frame(car, 72000).fraction, 0.7);
+  assert.equal(frame(car, 95000).lane.progress, 0);
+  assert.equal(frame(car, 100000).status, "IN PIT");
+  for (const t of [103800, 105000, 106199]) {
+    assert.equal(frame(car, t).status, "STOPPED");
+    assert.equal(frame(car, t).lane.progress, 0.5);
+  }
+  assert.equal(frame(car, 106200).status, "IN PIT");
+  assert.equal(frame(car, 115000).status, "OUT LAP");
+  assert.equal(frame(car, 210000).status, "RETIRED");
+  assert.equal(frame(car, 1000).status, "ON TRACK");
+  v.hold = 0;
+  assert.equal(frame(car, 105000).status, "IN PIT");
+});

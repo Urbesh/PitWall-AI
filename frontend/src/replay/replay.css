@@ -284,3 +284,16 @@
     min-height: 38px;
   }
 }
+.motionState {
+  color: #ffbf63;
+  font: 600 12px/1.6 monospace;
+  margin-top: 6px;
+  min-height: 20px;
+}
+.motionState[data-status="ON TRACK"] {
+  color: #83dbbc;
+}
+.motionNote {
+  display: block;
+  margin-top: 4px;
+}

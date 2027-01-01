@@ -1,4 +1,7 @@
 export type Race = {
+  year: number;
+  sensors: boolean;
+  pit_data: boolean;
   session_key: number;
   name: string;
   laps: number;
@@ -23,6 +26,15 @@ export type Plan = {
   pit_cost_s: number;
   next_stop_lap: number | null;
   stints: { compound: string; end_lap: number }[];
+};
+export type DuelDriver = {
+  compound: string;
+  lap: number;
+  number: number;
+  name: string;
+  code: string;
+  team: string;
+  age: number;
 };
 export type Simulation = {
   recommended_lap: number;
@@ -71,7 +83,10 @@ export async function api<T>(
   }
   const data = await response.json();
   try {
-    validateResponse(path, data);
+    validateResponse(
+      path.split("?")[0] === "simulate" && !body ? "duel-grid" : path,
+      data,
+    );
   } catch {
     throw new Error(
       "Incomplete " + path.split("?")[0] + " data. Check the local race cache.",
@@ -156,6 +171,21 @@ export function validateResponse(path: string, data: unknown) {
         f.history.at(-1)?.lap === f.target_lap - 5;
       break;
     }
+    case "duel-grid":
+      valid =
+        list.length >= 2 &&
+        list.every(
+          (d) =>
+            positive(d.number) &&
+            typeof d.name === "string" &&
+            typeof d.team === "string" &&
+            typeof d.code === "string" &&
+            positive(d.age) &&
+            positive(d.lap) &&
+            typeof d.compound === "string",
+        ) &&
+        new Set(list.map((d) => d.number)).size === list.length;
+      break;
     case "simulate": {
       const d = data as Simulation;
       valid =
@@ -167,7 +197,26 @@ export function validateResponse(path: string, data: unknown) {
         d.outcomes.some((o) => o.box_lap === d.recommended_lap);
       break;
     }
+    case "outline":
+      valid =
+        Array.isArray((data as Outline).points) &&
+        (data as Outline).points.length >= 90 &&
+        (data as Outline).points.every(
+          (p) => p.length === 2 && p.every(Number.isFinite),
+        );
+      break;
     case "backtest": {
+      if (path.includes("session_key=")) {
+        const d = data as Report;
+        valid =
+          positive(d.laps) &&
+          Array.isArray(d.calls) &&
+          d.n >= 0 &&
+          positive(d.rolling_n) &&
+          Number.isFinite(d.rolling) &&
+          (!d.n || (Number.isFinite(d.model) && Number.isFinite(d.repeat)));
+        break;
+      }
       const b = data as Scores;
       valid =
         Array.isArray(b.pace_and_strategy) &&
@@ -194,3 +243,26 @@ export function validateResponse(path: string, data: unknown) {
   if (!valid)
     throw new Error("Incomplete " + key + " data. Check the local race cache.");
 }
+
+export type Outline = {
+  points: [number, number][];
+  driver: number;
+  lap: number;
+};
+export type Report = {
+  laps: number;
+  n: number;
+  model: number | null;
+  repeat: number | null;
+  rolling: number;
+  rolling_n: number;
+  stops: number | null;
+  calls: {
+    checkpoint: number;
+    driver: number;
+    lap: number;
+    box: number | null;
+    predicted: boolean;
+    actual: boolean;
+  }[];
+};

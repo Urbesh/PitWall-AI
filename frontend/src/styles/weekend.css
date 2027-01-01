@@ -165,3 +165,99 @@ header .wrap nav {
     display: none;
   }
 }
+.wk-options,
+.wk-fields {
+  flex-wrap: wrap;
+}
+.wk-access {
+  margin: 18px 0;
+}
+.wk-access p {
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.55;
+  margin: 12px 0 0;
+}
+.wk-access [role="alert"] {
+  color: #ffc36b;
+}
+.wk-fields {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  margin-top: 12px;
+}
+.wk-fields label {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.wk-fields label:nth-child(2) {
+  flex-grow: 2;
+}
+.wk-fields select,
+.wk-fields input {
+  display: block;
+  width: 100%;
+  height: 44px;
+  min-width: 0;
+  margin: 7px 0 0;
+  background: #101419;
+  color: white;
+  border: 1px solid #49525a;
+  border-radius: 4px;
+  padding: 0 12px;
+  font:
+    500 14px Inter,
+    sans-serif;
+}
+.wk-fields button {
+  min-height: 44px;
+}
+.weekend .wk-access button {
+  background: var(--red);
+  color: white;
+  padding: 10px 15px;
+  font:
+    600 14px Inter,
+    sans-serif;
+}
+.weekend .wk-access .wk-switch {
+  background: none;
+  color: #b5ceeb;
+  padding: 14px 0 0;
+}
+.wk-tag.archive {
+  color: #83c8ff;
+}
+.wk-sectors {
+  margin: 16px 0;
+}
+.wk-sectors summary {
+  cursor: pointer;
+  color: #b5ceeb;
+}
+.wk-sectors div {
+  max-height: 256px;
+  overflow: auto;
+}
+.wk-sectors table {
+  width: 100%;
+  font: 11px var(--mono);
+}
+.wk-sectors td,
+.wk-sectors th {
+  padding: 6px 1px;
+  text-align: right;
+}
+
+.archive-pace {
+  margin: 0 auto 16px;
+  max-width: 780px;
+}
+.archive-pace svg[role="img"] {
+  width: 100%;
+  max-height: 220px;
+}
+.archive-pace .spread strong {
+  display: block;
+}

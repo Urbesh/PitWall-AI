@@ -1,6 +1,7 @@
 import {
   Instruments,
   position,
+  reading,
   validateTelemetry,
   type Telemetry,
 } from "./Telemetry";
@@ -13,39 +14,48 @@ import {
   RotateCcw,
   Radio,
 } from "lucide-react";
-import { api, type Plan, type Race } from "../services/api";
+import {
+  api,
+  type Plan,
+  type Race,
+  type Outline,
+  type Report,
+} from "../services/api";
 import { Load } from "../components/Load";
-import { frame, paths, type Car } from "./engine";
+import { frame, paths, entryFraction, exitFraction, type Car } from "./engine";
 import "./replay.css";
 
-export function RaceReplay({ races }: { races: Race[] }) {
-  const [session, setSession] = useState(races[0].session_key);
+export function RaceReplay({ race }: { race: Race }) {
+  const session = race.session_key;
   return (
     <div className="replay">
-      <div className="raceTabs">
-        {races.map((r) => (
-          <button
-            key={r.session_key}
-            aria-pressed={session === r.session_key}
-            onClick={() => setSession(r.session_key)}
-          >
-            {r.name}
-          </button>
-        ))}
-      </div>
       <Load
         key={session}
         get={(s) =>
           Promise.all([
             api<Car[]>("replay?session_key=" + session, s),
-            api<Telemetry>("telemetry?session_key=" + session, s)
-              .then((data) => validateTelemetry(data, session))
-              .catch(() => null),
+            race.sensors
+              ? null
+              : api<Outline>("outline?session_key=" + session, s),
+            race.sensors
+              ? null
+              : api<Report>("backtest?session_key=" + session, s),
+            !race.sensors
+              ? null
+              : api<Telemetry>("telemetry?session_key=" + session, s)
+                  .then((data) => validateTelemetry(data, session))
+                  .catch(() => null),
           ])
         }
       >
-        {([cars, telemetry]) => (
-          <Player telemetry={telemetry} cars={cars} session={session} />
+        {([cars, outline, report, telemetry]) => (
+          <Player
+            outline={outline}
+            report={report}
+            telemetry={telemetry}
+            cars={cars}
+            session={session}
+          />
         )}
       </Load>
     </div>
@@ -53,11 +63,17 @@ export function RaceReplay({ races }: { races: Race[] }) {
 }
 
 const elapsed = (ms: number) => new Date(ms).toISOString().slice(11, 19);
+const interval = (ms: number) =>
+  ms >= 60000 ? elapsed(ms) : (ms / 1000).toFixed(1) + "s";
 function Player({
+  outline,
+  report,
   cars,
   session,
   telemetry,
 }: {
+  outline: Outline | null;
+  report: Report | null;
   cars: Car[];
   session: number;
   telemetry: Telemetry | null;
@@ -65,8 +81,24 @@ function Player({
   const [number, focus] = useState(cars[0].number);
   const car = cars.find((c) => c.number === number)!;
   const duration = Math.max(...cars.map((c) => c.laps.at(-1)!.end_ms));
+  const decisions = useMemo(
+    () =>
+      report?.calls
+        .map((c) => ({
+          ...c,
+          time: Math.min(
+            ...cars.flatMap((d) =>
+              d.laps.filter((l) => l.lap === c.checkpoint).map((l) => l.end_ms),
+            ),
+          ),
+        }))
+        .filter((c) => Number.isFinite(c.time)) ?? [],
+    [cars, report],
+  );
   const [time, setTime] = useState(
-    () => car.laps.find((l) => l.checkpoint)?.end_ms ?? 0,
+    () =>
+      car.laps.find((l) => l.checkpoint)?.end_ms ??
+      (outline ? Math.round(duration * 0.25) : 0),
   );
   const [playing, play] = useState(false);
   const [speed, setSpeed] = useState(10);
@@ -97,7 +129,16 @@ function Player({
     play(false);
     setTime(t);
   }
-  const frames = cars.map((c) => frame(c, time));
+  const frames = cars.map((c) => {
+    const f = frame(c, time);
+    const sample =
+      telemetry &&
+      f.visit &&
+      reading(telemetry.cars[c.number]?.sensors ?? [], time);
+    if (sample && f.visit?.kind === "IN PIT")
+      f.status = sample[1] === 0 ? "STOPPED" : "IN PIT";
+    return f;
+  });
   const selected = frames.find((f) => f.car === car)!;
   const completed = selected.last?.lap ?? 0;
   const previous = car.laps.filter((l) => l.end_ms < time).at(-1);
@@ -107,8 +148,8 @@ function Player({
     [car],
   );
   const call = checkpoints.filter((l) => l.end_ms <= time).at(-1);
-  const stops = useMemo(() => car.laps.filter((l) => l.pit), [car]);
-  const latestStop = stops.filter((l) => l.end_ms <= time).at(-1);
+  const stops = (car.visits ?? []).filter((v) => v.kind !== "RED FLAG");
+  const latestStop = stops.filter((v) => v.entry <= time).at(-1);
   return (
     <>
       {telemetry && (
@@ -135,7 +176,26 @@ function Player({
               {elapsed(time)} / {elapsed(duration)}
             </small>
           </div>
+          <div className="motionState" data-status={selected.status}>
+            {selected.status}
+            {selected.visit && (
+              <>
+                {" "}
+                · {interval(selected.visit.end - time)} remaining
+                {selected.visit.estimated ||
+                selected.visit.estimated_hold ||
+                selected.visit.kind !== "IN PIT"
+                  ? " · estimated"
+                  : selected.visit.hold && selected.visit.kind === "IN PIT"
+                    ? " · " +
+                      (selected.visit.hold / 1000).toFixed(1) +
+                      "s service"
+                    : ""}
+              </>
+            )}
+          </div>
           <Circuit
+            outline={outline}
             time={time}
             telemetry={telemetry}
             frames={frames}
@@ -152,10 +212,22 @@ function Player({
                 OpenF1 · Approximate positions · Track from #
                 {telemetry.reference.number}, lap {telemetry.reference.lap}
               </>
+            ) : outline ? (
+              "OpenF1 track · Car #" +
+              outline.driver +
+              ", lap " +
+              outline.lap +
+              " · Positions interpolated from sectors and laps"
             ) : (
               "Telemetry unavailable · Schematic lap estimates"
             )}
           </small>
+          {!telemetry && (
+            <small className="motionNote">
+              Dashed lane is schematic. Service placement is estimated. Missing
+              tyre-change times use 2.5s. Use 1× to watch stops.
+            </small>
+          )}
           <input
             aria-label="Race time"
             type="range"
@@ -216,9 +288,25 @@ function Player({
                   aria-pressed={f.car === car}
                   onClick={() => focus(f.car.number)}
                 >
-                  <b>#{f.car.number}</b>
+                  <b title={f.status}>{f.car.code ?? "#" + f.car.number}</b>
                   <small>
-                    {f.active ? "L" + f.active.lap : f.ended ? "Ended" : "—"}
+                    {f.status === "RETIRED"
+                      ? "RET"
+                      : f.status === "STOPPED"
+                        ? "BOX"
+                        : f.status === "IN GARAGE"
+                          ? "GAR"
+                          : f.status === "RED FLAG"
+                            ? "RED"
+                            : f.visit
+                              ? "PIT"
+                              : f.status === "OUT LAP"
+                                ? "OUT"
+                                : f.active
+                                  ? "L" + f.active.lap
+                                  : f.ended
+                                    ? "End"
+                                    : "—"}
                   </small>
                   <span className={"tyre " + tyre} title={tyre}>
                     {tyre?.[0] ?? "–"}
@@ -231,77 +319,126 @@ function Player({
       </div>
       <div className="grid replayNotes">
         <section>
-          <h2>
-            <Radio />
-            Strategy checkpoints · #{number}
-          </h2>
-          <div className="jump">
-            {checkpoints.map((l) => (
-              <button
-                key={l.lap}
-                aria-pressed={l === call}
-                onClick={() => seek(l.end_ms)}
-              >
-                L{l.lap}
-              </button>
-            ))}
-          </div>
-          {call ? (
-            <Load
-              key={number + "-" + call.lap}
-              get={(s) =>
-                api<Plan>("strategy", s, {
-                  session_key: session,
-                  driver_number: number,
-                  lap_number: call.lap,
-                })
-              }
-            >
-              {(plan) => (
+          {report ? (
+            <>
+              <h2>
+                <Radio />
+                Race checkpoints
+              </h2>
+              <div className="jump">
+                {decisions.map((c) => (
+                  <button
+                    key={c.checkpoint}
+                    onClick={() => {
+                      focus(c.driver);
+                      seek(c.time);
+                    }}
+                  >
+                    L{c.checkpoint} · #{c.driver}
+                  </button>
+                ))}
+              </div>
+              <p>
+                {(() => {
+                  const c = decisions.filter((c) => c.time <= time).at(-1);
+                  return c
+                    ? "At leader lap " +
+                        c.checkpoint +
+                        ", car #" +
+                        c.driver +
+                        " was advised to " +
+                        (c.box ? "pit on lap " + c.box : "stay out") +
+                        "."
+                    : decisions.length
+                      ? "Select a checkpoint to follow its driver."
+                      : "No qualifying dry strategy calls.";
+                })()}
+              </p>
+            </>
+          ) : (
+            <>
+              <h2>
+                <Radio />
+                Strategy checkpoints · #{number}
+              </h2>
+              <div className="jump">
+                {checkpoints.map((l) => (
+                  <button
+                    key={l.lap}
+                    aria-pressed={l === call}
+                    onClick={() => seek(l.end_ms)}
+                  >
+                    L{l.lap}
+                  </button>
+                ))}
+              </div>
+              {call ? (
+                <Load
+                  key={number + "-" + call.lap}
+                  get={(s) =>
+                    api<Plan>("strategy", s, {
+                      session_key: session,
+                      driver_number: number,
+                      lap_number: call.lap,
+                    })
+                  }
+                >
+                  {(plan) => (
+                    <p>
+                      At lap {call.lap} the model recommended{" "}
+                      <b>
+                        {plan.next_stop_lap
+                          ? "boxing on lap " +
+                            plan.next_stop_lap +
+                            " for " +
+                            plan.stints[1].compound
+                          : "staying out to the finish"}
+                      </b>
+                      .
+                    </p>
+                  )}
+                </Load>
+              ) : (
                 <p>
-                  At lap {call.lap} the model recommended{" "}
-                  <b>
-                    {plan.next_stop_lap
-                      ? "boxing on lap " +
-                        plan.next_stop_lap +
-                        " for " +
-                        plan.stints[1].compound
-                      : "staying out to the finish"}
-                  </b>
-                  .
+                  {checkpoints.length
+                    ? "Jump to a completed checkpoint to see its strategy call."
+                    : "No eligible strategy checkpoints."}
                 </p>
               )}
-            </Load>
-          ) : (
-            <p>
-              {checkpoints.length
-                ? "Jump to a completed checkpoint to see its strategy call."
-                : "No eligible strategy checkpoints."}
-            </p>
+            </>
           )}
         </section>
         <section>
-          <h2>Recorded stops · #{number}</h2>
-          <div className="jump">
-            {stops.map((l) => (
-              <button
-                key={l.lap}
-                aria-pressed={latestStop === l}
-                onClick={() => seek(l.end_ms)}
-              >
-                Pit L{l.lap} · {l.compound[0]} →{" "}
-                {car.laps.find((r) => r.lap === l.lap + 1)?.compound[0] ?? "?"}
-              </button>
-            ))}
-          </div>
-          <p>
-            {completed} laps completed ·{" "}
-            {stops.filter((l) => l.end_ms <= time).length} stops so far
-          </p>
-          <small>
-            Replay shortcuts include future stops. Tyres update at lap
-            boundaries.
-          </small>
+          <h2>Pit visits · #{number}</h2>
+          {report && !report.stops && !stops.length ? (
+            <p>OpenF1 pit timestamps unavailable.</p>
+          ) : (
+            <>
+              <div className="jump">
+                {stops.map((l) => (
+                  <button
+                    key={l.lap}
+                    aria-pressed={latestStop === l}
+                    onClick={() => {
+                      seek(l.entry);
+                      setSpeed(1);
+                    }}
+                  >
+                    {l.estimated ? "Est. " : ""}Pit L{l.lap} ·{" "}
+                    {interval(l.end - l.entry)}
+                  </button>
+                ))}
+              </div>
+              <p>
+                {completed} laps completed ·{" "}
+                {stops.filter((l) => l.end <= time).length} stops so far
+              </p>
+              <small>
+                Pit shortcuts pause at entry at 1×. Tyres update at lap
+                boundaries.
+              </small>
+            </>
+          )}
         </section>
       </div>
     </>
@@ -309,6 +446,7 @@ function Player({
 }
 
 function Circuit({
+  outline,
   time,
   telemetry,
   frames,
@@ -318,6 +456,7 @@ function Circuit({
 }: {
   time: number;
   telemetry: Telemetry | null;
+  outline: Outline | null;
   frames: ReturnType<typeof frame>[];
   number: number;
   session: number;
@@ -325,8 +464,12 @@ function Circuit({
 }) {
   const shape = useMemo(
     () =>
-      telemetry ? "M" + telemetry.track.join(" L") + " Z" : paths[session],
-    [telemetry, session],
+      telemetry
+        ? "M" + telemetry.track.join(" L") + " Z"
+        : outline
+          ? "M" + outline.points.join(" L") + " Z"
+          : paths[session],
+    [telemetry, session, outline],
   );
   const path = useRef<SVGPathElement>(null);
   const [points, setPoints] = useState<DOMPoint[]>([]);
@@ -340,6 +483,39 @@ function Circuit({
     );
   }, [shape]);
   const start = points[0];
+  const lane = useMemo(() => {
+    if (!points.length || telemetry) return null;
+    const from = points[Math.floor(points.length * entryFraction)],
+      to = points[Math.floor(points.length * exitFraction)];
+    const dx = to.x - from.x,
+      dy = to.y - from.y,
+      len = Math.hypot(dx, dy) || 1;
+    const side = (300 - start.x) * -dy + (175 - start.y) * dx < 0 ? -1 : 1;
+    const mid = {
+      x: start.x - (side * dy * 50) / len,
+      y: start.y + (side * dx * 50) / len,
+    };
+    const point = (t: number) => ({
+      x: from.x * (1 - t) ** 2 + 2 * t * (1 - t) * mid.x + t * t * to.x,
+      y: from.y * (1 - t) ** 2 + 2 * t * (1 - t) * mid.y + t * t * to.y,
+    });
+    return {
+      point,
+      d:
+        "M" +
+        from.x +
+        " " +
+        from.y +
+        " Q" +
+        mid.x +
+        " " +
+        mid.y +
+        " " +
+        to.x +
+        " " +
+        to.y,
+    };
+  }, [points, telemetry, start]);
   return (
     <svg viewBox="0 0 600 350" aria-label="Estimated car positions">
       <path
@@ -358,6 +534,25 @@ function Circuit({
         fill="none"
       />
       <path d={shape} stroke="#65707e" strokeDasharray="6 7" fill="none" />
+      {lane && (
+        <g aria-label="Estimated pit lane">
+          <path d={lane.d} fill="none" stroke="#142129" strokeWidth="9" />
+          <path
+            d={lane.d}
+            fill="none"
+            stroke="#ffbf63"
+            strokeDasharray="4 3"
+            strokeWidth="2"
+          />
+          <rect
+            x={lane.point(0.5).x - 4}
+            y={lane.point(0.5).y - 4}
+            width="8"
+            height="8"
+            fill="#ffbf63"
+          />
+        </g>
+      )}
       {start && (
         <path
           transform={
@@ -384,24 +579,29 @@ function Circuit({
         .map((f) => {
           const p = telemetry
             ? position(telemetry.cars[f.car.number]?.xy ?? [], time)
-            : points[Math.floor(f.fraction * points.length)];
+            : f.lane && lane
+              ? lane.point(f.lane.progress)
+              : points[Math.floor(f.fraction * points.length)];
           if (!p) return null;
           const n = f.car.number,
             hot = n === number;
           return (
             <g
               key={n}
+              data-car={n}
+              data-status={f.status}
               transform={"translate(" + p.x + " " + p.y + ")"}
               onClick={() => focus(n)}
               style={{ cursor: "pointer" }}
             >
               <title>
-                Car {n} · Lap {f.active!.lap} · {f.active!.compound}
+                Car {n} · {f.status} · Lap {f.active!.lap} ·{" "}
+                {f.active!.compound}
               </title>
               {hot && <circle r="21" fill="#ff563b55" />}
               <circle
                 r={hot ? 15 : 10}
-                fill={hot ? "#ff563b" : "#dce4f2"}
+                fill={hot ? "#ff563b" : f.visit ? "#ffbf63" : "#dce4f2"}
                 stroke="#10141a"
                 strokeWidth="2"
               />

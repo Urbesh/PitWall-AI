@@ -14,10 +14,12 @@ class TestAPI(unittest.TestCase):
         cls.client = cls.enterClassContext(TestClient(app))
 
     def test_ready(self):
-        self.assertEqual(self.client.get("/health").json()["replay_sessions"], 5)
+        self.assertEqual(self.client.get("/health").json()["replay_sessions"], 70)
+        self.assertEqual(self.client.get("/health").json()["sensor_sessions"], 5)
         self.assertEqual(self.client.get("/docs").status_code, 200)
         paths = self.client.get("/openapi.json").json()["paths"]
-        self.assertEqual(len(paths), 10)
+        self.assertEqual(len(paths), 12)
+        self.assertIn("/weekend/sessions", paths)
         self.assertIn("/weekend", paths)
 
     def test_discovery(self):
@@ -66,6 +68,17 @@ class TestAPI(unittest.TestCase):
         for row in options:
             self.assertAlmostEqual(row["ahead_pct"] + row["tie_pct"] + row["behind_pct"], 100)
 
+    def test_focus_duel(self):
+        grid = self.client.get("/simulate").json()
+        self.assertEqual(len({d["number"] for d in grid}), 20)
+        def duel(a, b):
+            return self.client.post("/simulate", json={"focus":a, "opponent":b, "gap_ms":0})
+        for a,b in ((4,4),(4,999),(None,4),(4,None),(True,4)):
+            self.assertEqual(duel(a,b).status_code, 422)
+        first, reverse = duel(4,1).json(), duel(1,4).json()
+        self.assertNotEqual(first["outcomes"], reverse["outcomes"])
+        self.assertGreater(reverse["outcomes"][0]["ahead_pct"],first["outcomes"][0]["ahead_pct"])
+
     def test_duel_validation(self):
         for body in ({"trials": 50001}, {"ver_prob": [.2]*4}, {"seed": -1}, {"trials": 0}):
             self.assertEqual(self.client.post("/simulate", json=body).status_code, 422)
@@ -86,7 +99,7 @@ class TestAPI(unittest.TestCase):
                 self.assertTrue(all(0 <= r["start_ms"] < r["end_ms"] for r in laps))
                 self.assertTrue(all(a["end_ms"] <= b["start_ms"] for a,b in zip(laps,laps[1:])))
                 self.assertEqual(expected[car["number"]], [r["lap"] for r in laps if r["checkpoint"]])
-        self.assertEqual(self.client.get("/replay?session_key=9472").status_code, 404)
+        self.assertEqual(self.client.get("/replay?session_key=9086").status_code, 404)
 
     def test_replay_crossing(self):
         cars = self.client.get("/replay").json()

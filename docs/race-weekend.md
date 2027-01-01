@@ -2,6 +2,16 @@
 
 Race weekend applies the frozen 2024 XGBoost model to the selected driver's completed laps. It never trains on the incoming feed. Windows users can run `Race-Weekend.cmd` from the project folder.
 
+## Archive and personal live access
+
+Open **Race weekend** and select **2023-25 archive**. Choose the season, Grand Prix and session, then move the slider and choose a driver. The clock represents the first completed crossing of the selected leader lap for a race, or elapsed percentage for practice and qualifying. The final view uses OpenF1 results. Expand **Lap and sector times** for completed laps. Best observed laps may include deleted times.
+
+The archive contains 350 sessions from 70 held weekends, plus cancellation metadata for Imola 2023. Azerbaijan qualifying in 2025 has results but no OpenF1 lap stream. The last view falls back to published qualifying segment times for that session. Run `python scripts/build_weekends.py` at the repository root to rebuild from [OpenF1](https://openf1.org/docs/). The ignored .weekend-cache directory holds the downloaded batches. The app reads compressed sessions on demand and caches two. This timing archive omits high-frequency car telemetry and historical intervals. The five animated telemetry replays remain separate. Archived decisions use the recorded race length and the existing model, with traffic gaps marked missing. They are illustrative and do not constitute independent backtests.
+
+For **Live timing**, use a temporary [OpenF1 bearer token](https://openf1.org/auth.html) or switch to username and password. The browser sends the password directly to OpenF1 over HTTPS. Each personal timing request carries the token to PitWall in the Authorization header, and a request-local client fetches the data. Keep access headers out of logs and use HTTPS or localhost. Disconnect, change timing source or reload to clear tab access. Disconnect does not revoke the provider token. Sign in again on expiry. Never configure shared OpenF1 environment credentials on a public deployment.
+
+Personal requests use GET /api/weekend. The server identifies the current session and requests fresh timing. Polls are spaced 15 seconds after responses, or a minute outside sessions or after throttling. Timing also depends on provider latency and availability. Check the session title, then enter scheduled laps and select a driver. Practice, qualifying and sprints display timing only. No credentials are needed for the archive or Austria demonstration.
+
 ## Using the prediction
 
 In a live Grand Prix, enter the scheduled lap count in **Scheduled laps**. This is required once per session because the timing feed does not reliably provide race distance. Update it if the race is shortened. The Austria recording uses 71. Select a driver, set the assumed normal pit loss, and leave **Pit scenario** on Auto to follow race control.
@@ -37,7 +47,7 @@ Adjust assumed pit loss to highlight rivals whose numeric gap behind the selecte
 
 ## Data flow
 
-The dashboard requests /api/weekend every five seconds. A worker starts one shared refresh when the last one completed at least 15 seconds ago. There is no permanent polling job. Actual latency includes provider delay and response time. The current session comes from [OpenF1](https://openf1.org/docs/) sessions with session_key=latest. Outside scheduled times it checks once a minute when the tab is open. A delayed session can outlast its published window. Pit and interval data are requested in races only.
+In local shared-feed mode without a personal token, the dashboard requests /api/weekend every five seconds. A worker starts one shared refresh when the last one completed at least 15 seconds ago. There is no permanent polling job. Actual latency includes provider delay and response time. The current session comes from [OpenF1](https://openf1.org/docs/) sessions with session_key=latest. Outside scheduled times it checks once a minute when the tab is open. A delayed session can outlast its published window. Pit and interval data are requested in races only.
 
 A stale snapshot disables pit comparisons. A disconnected browser retries. The server waits longer after authentication failures, provider rate limits and outages. If the password is incorrect, restart the launcher. If the provider is unavailable, try the recording explicitly.
 

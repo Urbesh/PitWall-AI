@@ -35,7 +35,7 @@ class WalkForwardTests(unittest.TestCase):
         out, report, _, tree = final_test(self.dev, self.test, config)
         self.assertEqual(len(out), 772)
         self.assertAlmostEqual(report.loc["Overall","XGBoost"], .349582, places=4)
-        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as folder:
+        with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "tree.json"
             tree.save_model(path)
             restored = XGBRegressor()

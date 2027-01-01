@@ -5,13 +5,15 @@ from functools import lru_cache
 import json
 import math
 import os
+import re
+from pitwall.api.archive import catalog, replay
 from statistics import median
 from threading import Lock, Thread
 import time
 
 import requests
 from typing import Annotated, Literal
-from fastapi import APIRouter, Query, Request, Response
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pitwall.strategy.live import context, advise
 from pitwall.paths import RAW, DATA
 
@@ -99,8 +101,14 @@ def recording():
 
 
 class Source:
-    def __init__(self):
+    def __init__(self, personal_token=None):
         self.http = requests.Session()
+        if personal_token is not None:
+            self.http.trust_env = False
+            self.token = personal_token
+            self.username = self.password = None
+            self.expires = float("inf")
+            return
         self.token = os.getenv("OPENF1_TOKEN")
         self.expires = float("inf") if self.token else 0
         self.username = os.getenv("OPENF1_USERNAME")
@@ -121,6 +129,10 @@ class Source:
                           headers={"Authorization": "Bearer "+self.token}, allow_redirects=False)
         if r.status_code == 401 and self.username and self.password:
             self.expires = 0
+        if r.status_code == 404 and endpoint != "sessions" and r.json().get("detail") == "No results found.":
+            return []
+        if r.is_redirect is True:
+            raise ValueError("Unexpected redirect")
         r.raise_for_status()
         rows = r.json()
         if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
@@ -138,11 +150,14 @@ class Source:
         if now < stamp(session["date_start"]) or now > stamp(session["date_end"]):
             return dict(state="waiting", title=title, notice="Outside the scheduled session window.")
         data = {}
+        deadline = time.monotonic() + 24
         for endpoint in ("drivers", "position", "laps", "stints", "race_control", "weather",
                          "pit", "intervals"):
             if endpoint in ("pit", "intervals") and session["session_type"] != "Race":
                 data[endpoint] = []
                 continue
+            if time.monotonic() > deadline:
+                raise requests.Timeout()
             params = {"session_key": key}
             if endpoint == "intervals":
                 params["date>"] = datetime.fromtimestamp(now-180, timezone.utc).isoformat()
@@ -224,18 +239,63 @@ def weekend(response: Response, demo: bool = False):
     return feed.current()
 
 
+@router.get("/weekend/sessions")
+def sessions():
+    return list(catalog().values())
+
+
+def personal(request):
+    # Never attach a visitor's bearer to the process-wide feed, cache or background thread.
+    header = request.headers.get("authorization", "")
+    if not re.fullmatch(r"Bearer [a-zA-Z0-9._~+/=-]{1,4096}", header):
+        raise HTTPException(401, "Enter a valid OpenF1 access token.")
+    source = Source(header[7:])
+    try:
+        board = source.read()
+        now = time.time()
+        if board["state"] == "live":
+            if now > board["end"]:
+                return dict(state="waiting", notice="Scheduled session ended.")
+            if not board["last_signal"] or now - board["last_signal"] > 120:
+                board.update(state="stale", notice="Waiting for fresh OpenF1 timing.")
+        return board
+    except requests.HTTPError as exc:
+        status = getattr(exc.response, "status_code", None)
+        if status in (401, 403, 429):
+            raise HTTPException(status, "OpenF1 access unavailable.") from None
+        raise HTTPException(502, "OpenF1 unavailable.") from None
+    except (requests.RequestException, ValueError, KeyError, TypeError, ArithmeticError):
+        raise HTTPException(502, "OpenF1 timing unavailable.") from None
+    finally:
+        source.http.close()
+
+
 @router.get("/weekend")
 def monitor(request: Request, response: Response, demo: bool = False,
+            archive: int | None = None,
+            checkpoint: Annotated[int | None, Query(ge=1, le=100)] = None,
             driver: Annotated[int | None, Query(ge=1, le=999)] = None,
             finish: Annotated[int | None, Query(ge=5, le=100)] = None,
             session: int | None = None,
             loss: Annotated[int, Query(ge=5, le=40)] = 22,
             scenario: Literal["AUTO", "SC", "VSC"] = "AUTO"):
-    board = weekend(response, demo)
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["Vary"] = "Authorization"
+    authenticated = "authorization" in request.headers
+    if sum((demo, archive is not None, authenticated)) > 1:
+        raise HTTPException(400, "Select one timing source.")
+    if archive is not None:
+        board = replay(archive, checkpoint, snapshot, stamp, numeric)
+    elif authenticated:
+        board = personal(request)
+    else:
+        board = weekend(response, demo)
     public = {k:v for k,v in board.items() if k != "_inputs"}
-    if board.get("cars") and board["state"] in ("live", "demo"):
+    if board.get("cars") and board["state"] in ("live", "demo", "archive"):
         number = driver or board["cars"][0]["number"]
         distance = 71 if demo else finish if board["session"] == session else None
+        if archive is not None:
+            distance = board["finish"]
         try:
             call = advise(board, number, distance, loss, request.app.state, scenario)
         except (ValueError, KeyError, ArithmeticError):

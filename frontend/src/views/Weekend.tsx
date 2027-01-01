@@ -1,8 +1,13 @@
-import { useEffect, useState } from "react";
+import { Pace } from "./Pace";
+import { Access, ArchivePicker } from "./WeekendAccess";
+import { useEffect, useState, useCallback } from "react";
 import "../styles/weekend.css";
 import { LiveStrategy, type Call } from "./LiveStrategy";
 
 type Car = {
+  history?: [number, number, number | null, number | null, number | null][];
+  best?: number | null;
+  result?: string;
   number: number;
   name: string;
   lap: number;
@@ -11,15 +16,26 @@ type Car = {
   last: number | null;
   compound: string | null;
   age: number | null;
-  stops: number;
+  stops: number | null;
   delta: number | null;
 };
 type Timing = {
+  limit?: number;
+  timed?: boolean;
+  checkpoint?: number;
+  finish?: number;
   session?: number;
   race?: boolean;
   advice?: Call;
   control?: string;
-  state: "live" | "demo" | "offline" | "connecting" | "stale" | "waiting";
+  state:
+    | "archive"
+    | "live"
+    | "demo"
+    | "offline"
+    | "connecting"
+    | "stale"
+    | "waiting";
   notice?: string;
   title?: string;
   clock?: number;
@@ -45,7 +61,20 @@ function gap(c: Car) {
 function utc(ms: number) {
   return new Date(ms).toISOString().slice(11, 19);
 }
-function Monitor({ demo }: { demo: boolean }) {
+function Monitor({
+  strategy = false,
+  demo,
+  archive,
+  token,
+  expired,
+}: {
+  strategy?: boolean;
+  demo: boolean;
+  archive?: number;
+  token: string;
+  expired: () => void;
+}) {
+  const [point, seek] = useState<number>();
   const [feed, setFeed] = useState<Timing>({ state: "connecting" });
   const [focus, select] = useState<number>();
   const [loss, setLoss] = useState(22);
@@ -54,20 +83,26 @@ function Monitor({ demo }: { demo: boolean }) {
     session?: number;
     value: string;
   }>();
-  const finish = demo
-    ? 71
-    : distance &&
-        distance.session === feed.session &&
-        /^(?:[5-9]|[1-9][0-9]|100)$/.test(distance.value)
-      ? Number(distance.value)
-      : null;
+  const finish = archive
+    ? (feed.finish ?? null)
+    : demo
+      ? 71
+      : distance &&
+          distance.session === feed.session &&
+          /^(?:[5-9]|[1-9][0-9]|100)$/.test(distance.value)
+        ? Number(distance.value)
+        : null;
   const params = new URLSearchParams({
     demo: String(demo),
     loss: String(loss),
     scenario,
   });
   if (focus) params.set("driver", String(focus));
-  if (!demo && finish && feed.session) {
+  if (archive) {
+    params.set("archive", String(archive));
+    if (point) params.set("checkpoint", String(point));
+  }
+  if (!archive && !demo && finish && feed.session) {
     params.set("finish", String(finish));
     params.set("session", String(feed.session));
   }
@@ -80,18 +115,37 @@ function Monitor({ demo }: { demo: boolean }) {
       const abort = new AbortController();
       const stop = () => abort.abort();
       control.signal.addEventListener("abort", stop);
-      const timeout = window.setTimeout(stop, 8000);
+      const timeout = window.setTimeout(stop, token ? 38000 : 12000);
+      let delay = archive ? 0 : demo ? 2500 : token ? 15000 : 5000;
       try {
         const r = await fetch("/api/weekend?" + query, {
           signal: abort.signal,
           cache: "no-store",
+          redirect: "error",
+          credentials: "omit",
+          headers: token ? { Authorization: "Bearer " + token } : undefined,
         });
+        if (control.signal.aborted) return;
+        if (token && (r.status === 401 || r.status === 403)) {
+          delay = 0;
+          expired();
+          return;
+        }
+        if (r.status === 429) {
+          delay = 60000;
+          setFeed({
+            state: "stale",
+            notice: "Request limit reached. Retrying in one minute.",
+          });
+          return;
+        }
         if (!r.ok) throw Error();
         const data: Timing = await r.json();
         if (
           ![
             "live",
             "demo",
+            "archive",
             "offline",
             "connecting",
             "waiting",
@@ -102,6 +156,8 @@ function Monitor({ demo }: { demo: boolean }) {
           throw Error();
         if (control.signal.aborted) return;
         setFeed(data);
+        if (archive) return;
+        if (token && data.state === "waiting") delay = 60000;
         clearTimeout(stale);
         stale = window.setTimeout(
           () =>
@@ -110,9 +166,10 @@ function Monitor({ demo }: { demo: boolean }) {
               state: "stale",
               notice: "Updates paused. Check your connection.",
             })),
-          22000,
+          delay + (token ? 41000 : 17000),
         );
       } catch {
+        if (archive) delay = 10000;
         if (!control.signal.aborted)
           setFeed((old) => ({
             ...old,
@@ -122,8 +179,8 @@ function Monitor({ demo }: { demo: boolean }) {
       } finally {
         clearTimeout(timeout);
         control.signal.removeEventListener("abort", stop);
-        if (!control.signal.aborted)
-          timer = window.setTimeout(poll, demo ? 2500 : 5000);
+        if (!control.signal.aborted && delay)
+          timer = window.setTimeout(poll, delay);
       }
     }
     timer = window.setTimeout(poll, 180);
@@ -132,10 +189,13 @@ function Monitor({ demo }: { demo: boolean }) {
       clearTimeout(timer);
       clearTimeout(stale);
     };
-  }, [demo, query]);
+  }, [demo, query, archive, token, expired]);
   const cars = feed.cars ?? [];
   const driver = cars.find((c) => c.number === focus) ?? cars[0];
-  const active = feed.state === "demo" || feed.state === "live";
+  const active =
+    (feed.state === "archive" && (!point || point === feed.checkpoint)) ||
+    feed.state === "demo" ||
+    feed.state === "live";
   const call =
     active &&
     feed.advice &&
@@ -181,13 +241,56 @@ function Monitor({ demo }: { demo: boolean }) {
           {feed.notice}
         </p>
       )}
+      {archive && feed.limit && (
+        <div className="wk-board wk-access">
+          <label>
+            {feed.timed ? "Session progress" : "Leader lap"} ·{" "}
+            {point ?? feed.checkpoint}
+            {feed.timed ? "%" : " / " + feed.limit}
+            <input
+              type="range"
+              aria-label="Archive checkpoint"
+              min="1"
+              max={feed.limit}
+              value={point ?? feed.checkpoint}
+              onChange={(e) => seek(+e.target.value)}
+            />
+          </label>
+          {driver && (
+            <label>
+              Driver in focus
+              <select
+                aria-label="Driver in focus"
+                value={driver.number}
+                onChange={(e) => select(+e.target.value)}
+              >
+                {cars.map((c) => (
+                  <option key={c.number} value={c.number}>
+                    #{c.number} · {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <p>
+            {point && point !== feed.checkpoint
+              ? "Loading checkpoint…"
+              : feed.checkpoint === feed.limit
+                ? "Final classification · OpenF1"
+                : "Recorded timing · Best observed lap so far"}
+            {feed.race
+              ? " · Uses recorded race distance. Historical estimates, not out-of-sample scores."
+              : " · Strategy forecasts are for Grands Prix only."}
+          </p>
+        </div>
+      )}
       {driver && active && feed.race && (
         <div className="ml-panel">
           <div className="ml-tools">
             <h2>
               Strategy · {driver.name} / L{driver.lap}
             </h2>
-            {!demo && (
+            {!demo && !archive && (
               <label>
                 Scheduled laps
                 <input
@@ -224,12 +327,36 @@ function Monitor({ demo }: { demo: boolean }) {
           <LiveStrategy call={call} name={driver.name} format={lap} />
         </div>
       )}
+      {strategy &&
+      driver?.history?.length &&
+      driver.last &&
+      call?.pace &&
+      call.target &&
+      call.change != null ? (
+        <div className="archive-pace">
+          <Pace
+            f={{
+              target_lap: call.target,
+              current_s: driver.last,
+              predicted_s: call.pace,
+              delta_s: call.change,
+              compound: driver.compound ?? "UNKNOWN",
+              history: driver.history
+                .slice(0, 10)
+                .reverse()
+                .map(([lap, seconds]) => ({ lap, seconds })),
+            }}
+          />
+        </div>
+      ) : null}
       {driver && (
         <div className="wk-layout">
           <div className="wk-board">
             <h2>
               Timing tower{" "}
-              <small>{demo ? "Recorded positions" : "Latest positions"}</small>
+              <small>
+                {demo || archive ? "Recorded positions" : "Latest positions"}
+              </small>
             </h2>
             <table>
               <thead>
@@ -237,7 +364,7 @@ function Monitor({ demo }: { demo: boolean }) {
                   <th>Pos</th>
                   <th>Driver</th>
                   <th>Lap</th>
-                  <th>Gap</th>
+                  <th>{archive ? "Best lap" : "Gap"}</th>
                   <th>Last lap</th>
                   <th>Tyre / age</th>
                   <th>Stops</th>
@@ -250,7 +377,7 @@ function Monitor({ demo }: { demo: boolean }) {
                     className={driver.number === c.number ? "selected" : ""}
                     onClick={() => select(c.number)}
                   >
-                    <td>{c.position ?? "—"}</td>
+                    <td>{c.result ?? c.position ?? "—"}</td>
                     <td>
                       <button
                         onClick={() => select(c.number)}
@@ -261,18 +388,20 @@ function Monitor({ demo }: { demo: boolean }) {
                     </td>
                     <td>{c.lap || "—"}</td>
                     <td>
-                      {c.position === 1
-                        ? "LEADER"
-                        : typeof c.gap === "number"
-                          ? "+" + c.gap.toFixed(2)
-                          : (c.gap ?? "—")}
+                      {archive
+                        ? lap(c.best ?? null)
+                        : c.position === 1
+                          ? "LEADER"
+                          : typeof c.gap === "number"
+                            ? "+" + c.gap.toFixed(2)
+                            : (c.gap ?? "—")}
                     </td>
                     <td>{lap(c.last)}</td>
                     <td>
                       <b data-compound={c.compound}>{c.compound?.[0] ?? "—"}</b>{" "}
                       {c.age ?? "—"}
                     </td>
-                    <td>{c.stops}</td>
+                    <td>{c.stops ?? "—"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -295,28 +424,64 @@ function Monitor({ demo }: { demo: boolean }) {
                 Median of the last three laps vs the previous three on this
                 stint. Excludes pit laps. Traffic and flags affect pace.
               </p>
-              <label>
-                Assumed pit loss · {loss} s
-                <input
-                  aria-label="Assumed pit loss"
-                  type="range"
-                  min="5"
-                  max="40"
-                  value={loss}
-                  onChange={(e) => setLoss(Number(e.target.value))}
-                />
-              </label>
-              <p>
-                {rivals === null
-                  ? "Fresh numeric gaps needed."
-                  : rivals.length
-                    ? "Cars inside the pit window: " +
-                      rivals.map((c) => c.name).join(", ")
-                    : "No measured rivals in this window."}
-              </p>
-              <small>
-                Static gap comparison only. Excludes missing and lapped gaps.
-              </small>
+              {archive && !!driver.history?.length && (
+                <details className="wk-sectors">
+                  <summary>Lap and sector times</summary>
+                  <div>
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Lap</th>
+                          <th>Time</th>
+                          <th>S1</th>
+                          <th>S2</th>
+                          <th>S3</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {driver.history.map(([n, t, ...sectors]) => (
+                          <tr key={n}>
+                            <td>{n}</td>
+                            <td>{lap(t)}</td>
+                            {sectors.map((value, i) => (
+                              <td key={i}>{value?.toFixed(2) ?? "-"}</td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </details>
+              )}
+              {feed.race && (
+                <label>
+                  Assumed pit loss · {loss} s
+                  <input
+                    aria-label="Assumed pit loss"
+                    type="range"
+                    min="5"
+                    max="40"
+                    value={loss}
+                    onChange={(e) => setLoss(Number(e.target.value))}
+                  />
+                </label>
+              )}
+              {!archive && (
+                <>
+                  <p>
+                    {rivals === null
+                      ? "Fresh numeric gaps needed."
+                      : rivals.length
+                        ? "Cars inside the pit window: " +
+                          rivals.map((c) => c.name).join(", ")
+                        : "No measured rivals in this window."}
+                  </p>
+                  <small>
+                    Static gap comparison only. Excludes missing and lapped
+                    gaps.
+                  </small>
+                </>
+              )}
             </div>
             <div>
               <h2>Race control</h2>
@@ -334,26 +499,91 @@ function Monitor({ demo }: { demo: boolean }) {
         </div>
       )}
       <p className="wk-caption">
-        {demo
-          ? "Historical Austria timing · Recorded positions at six times race speed."
-          : "OpenF1 timing · Polling every 15 seconds plus provider delay. Tyres reflect the last completed lap."}
+        {archive
+          ? "OpenF1 archive · Historical intervals are unavailable. No gap-based duel estimate."
+          : demo
+            ? "Historical Austria timing · Recorded positions at six times race speed."
+            : "OpenF1 timing · Polling every 15 seconds plus provider delay. Tyres reflect the last completed lap."}
       </p>
     </>
   );
 }
+const noop = () => {};
+export function ArchivedStrategy({
+  race,
+}: {
+  race: { session_key: number; pit_data: boolean };
+}) {
+  return (
+    <section className="weekend">
+      {!race.pit_data && (
+        <p className="wk-note">
+          Pit timestamps unavailable. Stop counts are omitted.
+        </p>
+      )}
+      <Monitor
+        demo={false}
+        strategy
+        archive={race.session_key}
+        token=""
+        expired={noop}
+      />
+    </section>
+  );
+}
 export function Weekend() {
-  const [demo, setDemo] = useState(location.hash === "#weekend-demo");
+  const [mode, setMode] = useState(
+    location.hash === "#weekend-demo"
+      ? "demo"
+      : location.hash === "#weekend-archive"
+        ? "archive"
+        : "live",
+  );
+  const [key, choose] = useState<number>();
+  const [token, setToken] = useState("");
+  const [notice, setNotice] = useState("");
+  const expired = useCallback(() => {
+    setToken("");
+    setNotice(
+      "OpenF1 rejected access. Check your premium subscription or renew your token.",
+    );
+  }, []);
+  function connect(value: string) {
+    setNotice("");
+    setToken(value);
+  }
+  function change(value: string) {
+    if (mode === value) return;
+    connect("");
+    choose(undefined);
+    setMode(value);
+  }
   return (
     <section className="weekend">
       <div className="wk-options">
-        <button aria-pressed={!demo} onClick={() => setDemo(false)}>
-          Live timing
-        </button>
-        <button aria-pressed={demo} onClick={() => setDemo(true)}>
-          Try Austria 2024
-        </button>
+        {Object.entries({
+          live: "Live timing",
+          archive: "2023–25 archive",
+          demo: "Try Austria 2024",
+        }).map(([v, label]) => (
+          <button key={v} aria-pressed={mode === v} onClick={() => change(v)}>
+            {label}
+          </button>
+        ))}
       </div>
-      <Monitor key={String(demo)} demo={demo} />
+      {mode === "archive" && <ArchivePicker choose={choose} />}
+      {mode === "live" && (
+        <Access connected={!!token} connect={connect} notice={notice} />
+      )}
+      {(mode !== "archive" || key) && (
+        <Monitor
+          key={mode + String(key) + Boolean(token)}
+          archive={mode === "archive" ? key : undefined}
+          demo={mode === "demo"}
+          token={token}
+          expired={expired}
+        />
+      )}
     </section>
   );
 }

@@ -9,7 +9,8 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from pitwall.evaluation import backtest
-from pitwall.api.weekend import router as weekend_router
+from pitwall.api import archive, motion
+from pitwall.api.weekend import router as weekend_router, stamp
 from pitwall.strategy import monte_carlo as mc
 from pitwall.data.collect import SESSION
 from pitwall.paths import DATA, RAW, TELEMETRY
@@ -55,7 +56,7 @@ async def startup(app: FastAPI):
 
 
 app = FastAPI(title="PitWall AI", version="1.0", lifespan=startup,
-              description="Historical 2024 replay and a hypothetical Bahrain duel.")
+              description="Grand Prix strategy and timing, 2023-2025.")
 
 
 app.include_router(weekend_router)
@@ -70,7 +71,7 @@ async def invalid_request(request: Request, exc: RequestValidationError):
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "replay_sessions": len(REPLAYS)}
+    return {"status": "ok", "replay_sessions": len(archive.reports()), "sensor_sessions": len(REPLAYS)}
 
 
 class Race(BaseModel):
@@ -78,11 +79,19 @@ class Race(BaseModel):
     name: str
     laps: int
     replay_available: bool
+    year: int = 2024
+    sensors: bool = False
+    pit_data: bool = True
 
 
 @app.get("/races")
-def races() -> list[Race]:
-    return [Race(session_key=s, name=name, laps=n, replay_available=s in REPLAYS)
+def races(all_seasons: bool = False) -> list[Race]:
+    if all_seasons:
+        return [Race(session_key=k, year=s["year"], name=s["meeting_name"].removesuffix(" Grand Prix"),
+                     laps=archive.grand_prix(k)["laps"], replay_available=True, sensors=k in REPLAYS,
+                     pit_data=bool(archive.grand_prix(k)["stops"]))
+                for k,s in archive.catalog().items() if s["session_name"]=="Race" and not s["is_cancelled"]]
+    return [Race(session_key=s, name=name, laps=n, replay_available=s in REPLAYS, sensors=s in REPLAYS)
             for s, (name, n) in SCHEDULE.items()]
 
 
@@ -184,10 +193,13 @@ class Duel(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     trials: int = Field(10000, strict=True, ge=1, le=50000)
     seed: int = Field(42, strict=True, ge=0, le=2**32-1)
+    session_key: int = Field(9472, strict=True, gt=0)
+    focus: int | None = Field(None, strict=True, ge=1, le=999)
+    opponent: int | None = Field(None, strict=True, ge=1, le=999)
     gap_ms: int = Field(1800, strict=True, ge=-60000, le=60000,
-                        description="Positive means Norris starts behind Verstappen.")
+                        description="Positive means the focus driver starts behind the opponent.")
     ver_prob: list[Probability] = Field(list(mc.Assumptions().ver_prob), min_length=4,
-                                        max_length=4, description="Pit probabilities for laps 26 to 29.")
+                                        max_length=4, description="Pit probabilities for the next four laps.")
 
     @field_validator("ver_prob")
     @classmethod
@@ -211,21 +223,35 @@ class Simulation(BaseModel):
     outcomes: list[Outcome]
 
 
+@app.get("/simulate")
+def duel_grid(session_key: int = 9472):
+    archive.grand_prix(session_key)
+    return list(mc.profiles(session_key).values())
+
+
 @app.post("/simulate")
 def simulate(body: Duel) -> Simulation:
-    """Bahrain only. Maximise the chance Norris is ahead after lap 30. Earliest lap wins ties."""
+    """Maximise the focus driver's chance of leading after five laps. Omit both IDs for the original lesson."""
+    archive.grand_prix(body.session_key)
+    if body.focus is not None or body.opponent is not None or body.session_key != 9472:
+        roster = mc.profiles(body.session_key)
+        if body.focus == body.opponent or body.focus not in roster or body.opponent not in roster:
+            raise HTTPException(422, "Select two distinct drivers from the selected race.")
     try:
-        gaps, _ = mc.simulate(mc.Assumptions(**body.model_dump()))
+        gaps, _ = mc.simulate(mc.Assumptions(**body.model_dump(exclude={"focus", "opponent","session_key"})),
+                              focus=body.focus, opponent=body.opponent, session=body.session_key)
     except (OSError, KeyError, ValueError) as exc:
-        raise HTTPException(503, "Restore the Bahrain pit timing files and retry.") from exc
+        raise HTTPException(503, "Restore the race timing files and retry.") from exc
     table = mc.summary(gaps)
     return Simulation(recommended_lap=table.ahead_pct.idxmax(),
                       outcomes=[Outcome(box_lap=lap, **row.to_dict()) for lap, row in table.iterrows()])
 
 
 @app.get("/backtest")
-def scores():
+def scores(session_key: int | None = None):
     """Saved benchmarks. Accuracy and agreement are fractions. Pace MAE is in seconds."""
+    if session_key is not None:
+        return archive.grand_prix(session_key)
     try:
         pace = pd.read_csv(DATA / "backtest_summary.csv", index_col=0).rename_axis("race")
         calls = pd.read_csv(DATA / "lifespan_scores.csv")
@@ -250,11 +276,17 @@ class ReplayLap(BaseModel):
     compound: str
     pit: bool
     checkpoint: bool
+    sectors: list[int] | None = None
+    out: bool = False
 
 
 class ReplayCar(BaseModel):
+    code: str | None = None
     number: int
     laps: list[ReplayLap]
+    retired: bool = False
+    splits: list[float] = []
+    visits: list[dict] = []
 
 
 def timeline(laps, rows, finish):
@@ -286,8 +318,16 @@ def timeline(laps, rows, finish):
 def replay(request: Request, session_key: int = 9550) -> list[ReplayCar]:
     """Recorded lap boundaries in elapsed milliseconds for offline replay."""
     if session_key not in REPLAYS:
-        raise HTTPException(404, "Choose a replay session from /races.")
-    return request.app.state.replays[session_key]
+        cars = archive.timeline(session_key, stamp)
+    else:
+        cars = [c.model_dump() for c in request.app.state.replays[session_key]]
+    return motion.enrich(session_key, cars, stamp)
+
+
+@app.get("/outline")
+def outline(session_key: int):
+    archive.grand_prix(session_key)
+    return archive.outlines()[str(session_key)]
 
 
 @app.get("/telemetry", response_class=FileResponse)

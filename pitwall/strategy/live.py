@@ -193,7 +193,7 @@ def advise(board, driver, finish, loss, state, scenario="AUTO"):
     def pause(reason):
         return {"reason": reason}
 
-    if board.get("state") not in ("demo", "live"):
+    if board.get("state") not in ("demo", "live", "archive"):
         return pause("Waiting for fresh timing.")
     if not board.get("race"):
         return pause("Predictions are available during a Grand Prix race only.")

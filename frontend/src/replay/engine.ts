@@ -4,9 +4,75 @@ export type Lap = {
   end_ms: number;
   compound: string;
   pit: boolean;
+  sectors?: number[] | null;
+  out?: boolean;
   checkpoint: boolean;
 };
-export type Car = { number: number; laps: Lap[] };
+
+export type Visit = {
+  lap: number;
+  entry: number;
+  end: number;
+  hold: number;
+  kind: "IN PIT" | "IN GARAGE" | "RED FLAG";
+  estimated: boolean;
+  estimated_hold?: boolean;
+};
+export type Car = {
+  code?: string;
+  number: number;
+  laps: Lap[];
+  splits?: number[];
+  visits?: Visit[];
+  retired?: boolean;
+};
+
+export function phase(v: Visit, time: number) {
+  const transit = v.end - v.entry - v.hold;
+  const arrival = v.entry + transit / 2;
+  const still = time >= arrival && time < arrival + v.hold;
+  const progress = Math.max(
+    0,
+    Math.min(
+      1,
+      (time - v.entry - Math.min(v.hold, Math.max(0, time - arrival))) /
+        transit,
+    ),
+  );
+  return { progress, still, arrival };
+}
+
+// Estimate a position between known sector boundaries. Pit transit is timed
+// separately, so it cannot stretch the racing part of an in-lap or out-lap.
+export const entryFraction = 0.975,
+  exitFraction = 0.035;
+function distance(car: Car, l: Lap, time: number) {
+  const incoming = car.visits?.find(
+    (v) => v.lap === l.lap - 1 && v.end > l.start_ms,
+  );
+  const outgoing = car.visits?.find(
+    (v) => v.lap === l.lap && v.entry < l.end_ms,
+  );
+  const a = incoming?.end ?? l.start_ms,
+    b = outgoing?.entry ?? l.end_ms;
+  const lo = incoming ? exitFraction : 0,
+    hi = outgoing ? entryFraction : 1;
+  const s = l.sectors,
+    d = car.splits;
+  let t = a,
+    x = lo;
+  if (s && d?.length === 2) {
+    const times = [l.start_ms + s[0], l.end_ms - s[2]];
+    for (let i = 0; i < 2; i++) {
+      const u = times[i];
+      if (u <= t || u >= b) continue;
+      if (time < u) return x + ((d[i] - x) * (time - t)) / (u - t);
+      t = u;
+      x = d[i];
+    }
+  }
+  return x + ((hi - x) * (time - t)) / (b - t);
+}
 
 // Locate the first crossing strictly after the replay clock.
 export function frame(car: Car, time: number) {
@@ -20,10 +86,27 @@ export function frame(car: Car, time: number) {
   const next: Lap | undefined = car.laps[left];
   const active = next && next.start_ms <= time ? next : undefined;
   const last: Lap | undefined = car.laps[left - 1];
-  const fraction = active
-    ? (time - active.start_ms) / (active.end_ms - active.start_ms)
-    : 0;
-  return { car, active, last, fraction, ended: !next };
+  const visit = active
+    ? car.visits?.find((v) => v.entry <= time && time < v.end)
+    : undefined;
+  const lane = visit ? phase(visit, time) : undefined;
+  const fraction = active && !visit ? distance(car, active, time) : 0;
+  const status = visit
+    ? lane?.still
+      ? visit.kind === "IN PIT"
+        ? "STOPPED"
+        : visit.kind
+      : "IN PIT"
+    : active
+      ? active.out || car.visits?.some((v) => v.lap === active.lap - 1)
+        ? "OUT LAP"
+        : "ON TRACK"
+      : !next
+        ? car.retired
+          ? "RETIRED"
+          : "TIMING ENDED"
+        : "AWAITING TIMING";
+  return { car, active, last, fraction, ended: !next, visit, lane, status };
 }
 
 // Schematic loops. The first point of each path is the timing line.

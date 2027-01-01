@@ -395,35 +395,73 @@ td:not(:first-child) {
   padding: 32px;
   background: linear-gradient(90deg, #15181b 41%, #1b1e21 41%);
 }
-.duel > h2,
-.duel > p:first-of-type,
-.duel > label,
-.duel > button {
-  grid-column: 1;
+.duel-controls,
+.duel-results {
+  min-width: 0;
 }
-.duel h2 {
-  margin: 0;
-}
-.duel p {
-  line-height: 1.65;
-}
-.duel h1,
-.duel > .row,
-.duel > p:last-of-type:not(:first-of-type),
-.duel > .notice {
-  grid-column: 2;
-}
-.duel h1 {
-  grid-row: 1/3;
-  margin: 0;
-}
-.duel > p:last-of-type:not(:first-of-type) {
-  grid-row: 3;
-}
-.duel > .row {
+.duel-controls {
   display: grid;
-  grid-template-columns: 54px 1fr 73px;
+  gap: 20px;
+}
+.duel-controls h2 {
+  margin: 0;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+.duel-controls small {
+  display: block;
+  margin-top: 7px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.duel-controls [role="group"] {
+  color: var(--muted);
+}
+.focus-toggle {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.focus-toggle button {
+  flex: 1;
+}
+.focus-toggle button[aria-pressed="false"] {
+  background: #303438;
+  color: white;
+}
+.duel-controls input {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  accent-color: var(--red);
+}
+.duel-results h1 {
+  margin: 12px 0;
+  font-size: clamp(32px, 4vw, 56px);
+}
+.duel-results p {
+  line-height: 1.6;
+}
+.duel-results .duel-foot {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.duel-results .row {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr) 76px;
   text-align: right;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 950px) {
+  .duel-results {
+    margin-top: 32px;
+  }
 }
 .duel .winner {
   color: #ff785c;
@@ -564,5 +602,68 @@ td:not(:first-child) {
   }
   .raceTabs button:nth-child(n + 4) {
     grid-column: span 3;
+  }
+}
+.calendar {
+  display: grid;
+  grid-template-columns: minmax(104px, 150px) minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: end;
+  margin-bottom: 22px;
+  padding: 16px;
+  background: #15181b;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.calendar label {
+  font: 600 12px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.calendar select,
+.wk-access select {
+  appearance: auto;
+  padding-right: 8px;
+}
+.calendar small {
+  padding-bottom: 14px;
+}
+.timing-switch {
+  align-self: end;
+  height: 44px;
+}
+.archive-score p {
+  color: #c6cdd1;
+  line-height: 1.6;
+}
+.legacy {
+  margin-top: 24px;
+}
+.legacy summary {
+  cursor: pointer;
+  color: #bac6cf;
+  margin-bottom: 16px;
+}
+@media (max-width: 800px) {
+  .calendar {
+    grid-template-columns: 110px minmax(0, 1fr);
+  }
+  .calendar small {
+    grid-column: 1/-1;
+    padding: 0;
+  }
+}
+@media (max-width: 520px) {
+  .calendar {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 12px;
+  }
+  .archive-score section {
+    padding: 12px;
+  }
+  .archive-score td,
+  .archive-score th {
+    padding: 8px 2px;
   }
 }

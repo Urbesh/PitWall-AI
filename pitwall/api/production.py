@@ -23,6 +23,16 @@ def artifacts(dist: Path):
     yield index
     yield from (dist / name for name in assets)
     yield MODEL
+    folder = main.archive.DIRECTORY
+    keys = {s["session_key"] for s in main.archive.catalog().values()
+            if s["session_name"] == "Race" and not s["is_cancelled"]}
+    if (len(keys) != 70 or set(main.archive.reports()) != keys or
+            set(main.archive.outlines()) != {str(k) for k in keys}):
+        raise RuntimeError("Race calendar, circuit outlines and results disagree")
+    for filename in ("index.json", "scores.json", "outlines.json"):
+        yield folder / filename
+    for key in keys:
+        yield folder / f"{key}.json.gz"
     for report in ("backtest_summary", "lifespan_scores", "hybrid_errors", "pit_control_stops"):
         yield DATA / (report + ".csv")
     for session in main.REPLAYS:

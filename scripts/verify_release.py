@@ -27,7 +27,12 @@ def smoke(url):
 
     check("assets/" in get("/").text, "Missing built dashboard")
     check(get("/ready").json()["status"] == "ready", "Not ready")
-    check(get("/api/health").json()["replay_sessions"] == 5, "Missing replay sessions")
+    health = get("/api/health").json()
+    check(health["replay_sessions"] == 70 and health["sensor_sessions"] == 5, "Missing replay sessions")
+    races = get("/api/races?all_seasons=true").json()
+    check(Counter(r["year"] for r in races) == {2023:22,2024:24,2025:24}, "Incomplete seasons")
+    check(len(get("/api/outline?session_key=7953").json()["points"]) >= 90, "Missing circuit")
+    check(get("/api/backtest?session_key=9839").json()["rolling_n"] > 0, "Missing backtest")
     for route in ("predict", "strategy"):
         r = requests.post(url + "/api/" + route, timeout=15,
                           json=dict(session_key=9550, driver_number=1, lap_number=43))
@@ -91,6 +96,8 @@ def main():
         smoke(url)
         if args.browser:
             subprocess.run(["node", "tests/browser.test.cjs"], cwd=ROOT / "frontend",
+                           env=dict(os.environ, PITWALL_URL=url), check=True, timeout=180)
+            subprocess.run(["node", "tests/archive-motion.mjs"], cwd=ROOT / "frontend",
                            env=dict(os.environ, PITWALL_URL=url), check=True, timeout=180)
         stress(url)
     finally:

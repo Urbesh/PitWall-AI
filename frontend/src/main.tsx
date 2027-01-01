@@ -19,7 +19,78 @@ const tabs = [
   "Backtests",
   "Race weekend",
 ];
+function SeasonViews({
+  races,
+  tab,
+  id,
+  change,
+}: {
+  races: Race[];
+  tab: number;
+  id: number;
+  change: (n: number) => void;
+}) {
+  const race = races.find((r) => r.session_key === id) ?? races[0];
+  const rounds = races.filter((r) => r.year === race.year);
+  return (
+    <>
+      <div className="calendar">
+        <label>
+          Season
+          <select
+            aria-label="Season"
+            value={race.year}
+            onChange={(e) => {
+              const season = races.filter(
+                (r) => r.year === Number(e.target.value),
+              );
+              change(
+                (season.find((r) => r.name === race.name) ?? season[0])
+                  .session_key,
+              );
+            }}
+          >
+            {[2023, 2024, 2025].map((y) => (
+              <option key={y}>{y}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Grand Prix
+          <select
+            aria-label="Grand Prix"
+            value={race.session_key}
+            onChange={(e) => change(Number(e.target.value))}
+          >
+            {rounds.map((r, i) => (
+              <option key={r.session_key} value={r.session_key}>
+                {String(i + 1).padStart(2, "0")} · {r.name} Grand Prix
+              </option>
+            ))}
+          </select>
+        </label>
+        <small>
+          {rounds.length} races · {race.laps} laps ·{" "}
+          {race.sensors ? "Sensor replay" : "Lap timing"}
+        </small>
+      </div>
+      <div key={tab + "-" + race.session_key}>
+        {tab === 0 ? (
+          <Strategy race={race} />
+        ) : tab === 1 ? (
+          <RaceReplay race={race} />
+        ) : tab === 2 ? (
+          <Duel race={race} />
+        ) : (
+          <Backtests race={race} />
+        )}
+      </div>
+    </>
+  );
+}
+
 function App() {
+  const [race, change] = useState(9550);
   const [tab, setTab] = useState(location.hash.startsWith("#weekend") ? 4 : 0);
   return (
     <>
@@ -40,7 +111,7 @@ function App() {
               </button>
             ))}
           </nav>
-          <small>{tab === 4 ? "OPENF1" : "2024 SEASON"}</small>
+          <small>{tab === 4 ? "OPENF1" : "2023–25"}</small>
         </div>
       </header>
       <main className="wrap">
@@ -58,24 +129,14 @@ function App() {
                 : "Historical replay"}
           </small>
         </div>
-        {tab === 0 ? (
-          <Load key={tab} get={(s) => api<Race[]>("races", s)}>
-            {(races) => (
-              <Strategy races={races.filter((r) => r.replay_available)} />
-            )}
-          </Load>
-        ) : tab === 1 ? (
-          <Load key={tab} get={(s) => api<Race[]>("races", s)}>
-            {(races) => (
-              <RaceReplay races={races.filter((r) => r.replay_available)} />
-            )}
-          </Load>
-        ) : tab === 2 ? (
-          <Duel />
-        ) : tab === 4 ? (
+        {tab === 4 ? (
           <Weekend />
         ) : (
-          <Backtests />
+          <Load get={(s) => api<Race[]>("races?all_seasons=true", s)}>
+            {(races) => (
+              <SeasonViews races={races} tab={tab} id={race} change={change} />
+            )}
+          </Load>
         )}
         <footer>
           PITWALL AI　 /　 OpenF1 timing data　 /　 Experimental strategy model
