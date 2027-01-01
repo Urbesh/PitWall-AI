@@ -19,4 +19,8 @@ dev = [
     "ipykernel>=7.4.0",
     "nbformat>=5.11.1",
 ]
+research = [
+    "fastf1>=3.10.0",
+    "pyarrow>=27.0.0",
+]
 

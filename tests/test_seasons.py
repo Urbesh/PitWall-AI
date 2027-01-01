@@ -14,7 +14,7 @@ class Seasons(unittest.TestCase):
         races = self.client.get("/races?all_seasons=true").json()
         self.assertEqual(Counter(r["year"] for r in races), {2023:22,2024:24,2025:24})
         self.assertEqual(len({r["session_key"] for r in races}),70)
-        self.assertEqual(sum(r["sensors"] for r in races),5)
+        self.assertEqual(sum(r["strategy_model"] for r in races),5)
         for race in races:
             key = race["session_key"]
             with self.subTest(key=key):

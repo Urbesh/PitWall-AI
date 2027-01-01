@@ -9,11 +9,11 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from pitwall.evaluation import backtest
-from pitwall.api import archive, motion
+from pitwall.api import archive, motion, sensors
 from pitwall.api.weekend import router as weekend_router, stamp
 from pitwall.strategy import monte_carlo as mc
 from pitwall.data.collect import SESSION
-from pitwall.paths import DATA, RAW, TELEMETRY
+from pitwall.paths import DATA, RAW
 from pitwall.models.conditions import DISTANCE, design
 from pitwall.strategy.hybrid import HORIZON, Settings
 from pitwall.evaluation.lifespan import HOLDOUT
@@ -71,7 +71,7 @@ async def invalid_request(request: Request, exc: RequestValidationError):
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "replay_sessions": len(archive.reports()), "sensor_sessions": len(REPLAYS)}
+    return {"status": "ok", "replay_sessions": len(archive.reports()), "sensor_sessions": sum(sensors.sensor_file(int(k), REPLAYS) is not None for k in archive.reports())}
 
 
 class Race(BaseModel):
@@ -81,6 +81,7 @@ class Race(BaseModel):
     replay_available: bool
     year: int = 2024
     sensors: bool = False
+    strategy_model: bool = False
     pit_data: bool = True
 
 
@@ -88,10 +89,10 @@ class Race(BaseModel):
 def races(all_seasons: bool = False) -> list[Race]:
     if all_seasons:
         return [Race(session_key=k, year=s["year"], name=s["meeting_name"].removesuffix(" Grand Prix"),
-                     laps=archive.grand_prix(k)["laps"], replay_available=True, sensors=k in REPLAYS,
+                     laps=archive.grand_prix(k)["laps"], replay_available=True, sensors=sensors.sensor_file(k, REPLAYS) is not None, strategy_model=k in REPLAYS,
                      pit_data=bool(archive.grand_prix(k)["stops"]))
                 for k,s in archive.catalog().items() if s["session_name"]=="Race" and not s["is_cancelled"]]
-    return [Race(session_key=s, name=name, laps=n, replay_available=s in REPLAYS, sensors=s in REPLAYS)
+    return [Race(session_key=s, name=name, laps=n, replay_available=s in REPLAYS, sensors=sensors.sensor_file(s, REPLAYS) is not None, strategy_model=s in REPLAYS)
             for s, (name, n) in SCHEDULE.items()]
 
 
@@ -335,8 +336,8 @@ def telemetry(session_key: int = 9550):
     """Offline map and time series. xy rows are [ms,x,y] in SVG units.
     Sensor rows are [ms,km/h,throttle %,brake on,gear,rpm].
     """
-    path = TELEMETRY / f"{session_key}.json.gz"
-    if session_key not in REPLAYS or not path.is_file():
+    path = sensors.sensor_file(session_key, REPLAYS) if session_key in archive.reports() else None
+    if path is None:
         raise HTTPException(404, "No telemetry cache for this session.")
     return FileResponse(path, media_type="application/json",
                         headers={"Content-Encoding": "gzip"})

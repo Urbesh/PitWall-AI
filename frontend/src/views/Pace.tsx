@@ -27,7 +27,7 @@ export function Pace({ f }: { f: Forecast }) {
     .join(" ");
   const end = x(f.target_lap - 5);
   return (
-    <section>
+    <section className="pace">
       <h2>
         <Activity />
         Lap pace

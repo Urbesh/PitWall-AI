@@ -1,6 +1,7 @@
 export type Race = {
   year: number;
   sensors: boolean;
+  strategy_model: boolean;
   pit_data: boolean;
   session_key: number;
   name: string;
@@ -130,6 +131,23 @@ export function validateResponse(path: string, data: unknown) {
         list.every(
           (c: Car) =>
             positive(c.number) &&
+            (c.visits === undefined ||
+              (Array.isArray(c.visits) &&
+                c.visits.every(
+                  (v, i, a) =>
+                    Number.isSafeInteger(v.entry) &&
+                    v.entry >= 0 &&
+                    Number.isSafeInteger(v.end) &&
+                    v.end > v.entry &&
+                    Number.isSafeInteger(v.hold) &&
+                    v.hold >= 0 &&
+                    v.hold < v.end - v.entry &&
+                    (v.arrival === undefined ||
+                      (Number.isSafeInteger(v.arrival) &&
+                        v.arrival > v.entry &&
+                        v.arrival + v.hold < v.end)) &&
+                    (!i || a[i - 1].end <= v.entry),
+                ))) &&
             Array.isArray(c.laps) &&
             c.laps.length > 0 &&
             c.laps.every(

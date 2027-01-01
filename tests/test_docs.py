@@ -30,7 +30,7 @@ class DocumentationTests(unittest.TestCase):
     def test_lesson_collection(self):
         folder = ROOT / "notebooks"
         books = sorted(folder.glob("*.ipynb"))
-        self.assertEqual([int(p.name[:2]) for p in books], list(range(1, 23)))
+        self.assertEqual([int(p.name[:2]) for p in books], list(range(1, 31)))
         index = (folder / "README.md").read_text(encoding="utf-8-sig")
         for book in books:
             self.assertIn(f"]({book.name})", index)

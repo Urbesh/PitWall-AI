@@ -2,11 +2,14 @@
 from math import dist
 from statistics import median
 
+from pitwall.api.sensors import pack
 from pitwall.api.archive import outlines, recording
 
 
 def enrich(key, cars, stamp):
     data = recording(key)
+    bundle = pack(key)
+    cues = bundle[1] if bundle else {}
     rows = {(r["driver_number"], r["lap_number"]): r for r in data["laps"]}
     results = {r["driver_number"]: r for r in data["session_result"]}
     changes = {(r["driver_number"], r["lap_start"]) for r in data["stints"]}
@@ -56,7 +59,8 @@ def enrich(key, cars, stamp):
             following = laps[i+1] if i+1 < len(laps) and laps[i+1]["lap"] == num+1 else None
             pit = pits.get((n, num))
             inferred = following and rows.get((n, num+1), {}).get("is_pit_out_lap")
-            if not pit and not inferred and not lap["pit"]:
+            cue = cues.get((n, num))
+            if not pit and not inferred and not lap["pit"] and not cue:
                 continue
             measured = bool(pit and pit["date"] and (pit["pit_duration"] or 0) > 0)
             if measured:
@@ -64,6 +68,14 @@ def enrich(key, cars, stamp):
                 entry = end - round(pit["pit_duration"]*1000)
             else:
                 entry, end = b-6000, b+16000
+            # Keep timing-line crossings and the original lane window whenever possible.
+            if cue and cue["source"] in ("realigned", "recovered"):
+                if (following and a <= cue["entry"] < b <= cue["end"] <= following["end_ms"]
+                        and (not visits or visits[-1]["end"] <= cue["entry"])):
+                    entry, end = cue["entry"], cue["end"]
+                    measured = False
+                else:
+                    cue = None
             # Ignore mismatched timestamps rather than replay a stop on a distant lap.
             if end < b-10000 or entry > b+10000:
                 continue
@@ -83,6 +95,16 @@ def enrich(key, cars, stamp):
                              and (n, num+1) in changes and duration >= 15000)
             if estimate_hold:
                 hold = 2500
+            evidence = {}
+            if cue and kind == "IN PIT":
+                recorded = hold if not estimate_hold else 0
+                candidate = recorded or cue["hold"]
+                arrival = cue["centre"] - candidate // 2
+                if entry < arrival and arrival + candidate < end:
+                    hold = candidate
+                    estimate_hold = not recorded
+                    evidence = dict(arrival=arrival, clock_source=cue["source"],
+                                    sampling=cue["quality"])
             visits.append(dict(lap=num, entry=entry, end=end, hold=hold, kind=kind,
-                               estimated=not measured, estimated_hold=estimate_hold))
+                               estimated=not measured, estimated_hold=estimate_hold, **evidence))
     return cars

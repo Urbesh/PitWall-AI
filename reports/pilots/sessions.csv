@@ -1,0 +1,5 @@
+session,race,year,drivers,matched,open_only,jolpica_only,median_delta_ms,over_1s,recorded,compared,hold_mae_ms,locations,sensors_raw,timed,xy,speed,sensors,both,off_roster,invalid_xy,unknown_throttle,repeated,visits,jolpica_visits_only,with_lane_pair,inferred,fastf1
+9173,Japanese Grand Prix,2023,20,879,0,1,0,0,0,0,,444400,434720,879,703,269,269,269,5919,0,62477,0,43,0,43,37,3.10.0
+7787,Australian Grand Prix,2023,20,993,0,2,0,0,0,0,,693433,705500,993,927,334,329,329,6879,28807,132118,0,65,65,0,0,3.10.0
+9839,Abu Dhabi Grand Prix,2025,20,1156,0,0,0.0,0,26,23,258.3,420500,414340,1156,978,475,460,421,0,0,467,0,27,0,27,24,3.10.0
+9550,Austrian Grand Prix,2024,20,1404,0,1,0.0,0,0,0,,415260,409440,1404,1304,925,925,924,0,0,2811,0,45,0,45,41,3.10.0

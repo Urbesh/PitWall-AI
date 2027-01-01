@@ -531,9 +531,9 @@ export function ArchivedStrategy({
     </section>
   );
 }
-export function Weekend() {
+export function Weekend({ preview = false }: { preview?: boolean }) {
   const [mode, setMode] = useState(
-    location.hash === "#weekend-demo"
+    preview || location.hash === "#weekend-demo"
       ? "demo"
       : location.hash === "#weekend-archive"
         ? "archive"

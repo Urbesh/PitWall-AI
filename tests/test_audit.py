@@ -64,7 +64,7 @@ class AllSessions(unittest.TestCase):
             self.assertIn('detail',response.json())
 
     def test_missing_reports(self):
-        with patch('pitwall.api.main.DATA', Path(__file__) / 'absent'), patch('pitwall.api.main.TELEMETRY', Path(__file__) / 'absent'):
+        with patch('pitwall.api.main.DATA', Path(__file__) / 'absent'), patch('pitwall.api.sensors.TELEMETRY', Path(__file__) / 'absent'), patch('pitwall.api.sensors.DIRECTORY', Path(__file__) / 'absent'):
             self.assertEqual(self.client.get('/backtest').status_code,503)
             self.assertEqual(self.client.get('/telemetry').status_code,404)
         with patch('pitwall.strategy.monte_carlo.DATA',Path('absent')):

@@ -28,8 +28,9 @@ def smoke(url):
     check("assets/" in get("/").text, "Missing built dashboard")
     check(get("/ready").json()["status"] == "ready", "Not ready")
     health = get("/api/health").json()
-    check(health["replay_sessions"] == 70 and health["sensor_sessions"] == 5, "Missing replay sessions")
+    check(health["replay_sessions"] == 70 and 5 <= health["sensor_sessions"] <= 70, "Missing replay sessions")
     races = get("/api/races?all_seasons=true").json()
+    check(sum(r["sensors"] for r in races) == health["sensor_sessions"], "Inconsistent sensor coverage")
     check(Counter(r["year"] for r in races) == {2023:22,2024:24,2025:24}, "Incomplete seasons")
     check(len(get("/api/outline?session_key=7953").json()["points"]) >= 90, "Missing circuit")
     check(get("/api/backtest?session_key=9839").json()["rolling_n"] > 0, "Missing backtest")
@@ -72,7 +73,11 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--url", help="Only run a smoke test against this host")
     parser.add_argument("--browser", action="store_true")
+    parser.add_argument("--all-sensors", action="store_true", help="Require all 70 local replay packs and validate every stream")
     args = parser.parse_args()
+    if args.all_sensors and (args.url or not args.browser):
+        parser.error("--all-sensors requires local --browser verification")
+    env = dict(os.environ, PITWALL_VERIFY_ALL_SENSORS="1" if args.all_sensors else "0")
     if args.url:
         smoke(args.url.rstrip("/"))
         return
@@ -96,9 +101,9 @@ def main():
         smoke(url)
         if args.browser:
             subprocess.run(["node", "tests/browser.test.cjs"], cwd=ROOT / "frontend",
-                           env=dict(os.environ, PITWALL_URL=url), check=True, timeout=180)
+                           env=dict(env, PITWALL_URL=url), check=True, timeout=600 if args.all_sensors else 180)
             subprocess.run(["node", "tests/archive-motion.mjs"], cwd=ROOT / "frontend",
-                           env=dict(os.environ, PITWALL_URL=url), check=True, timeout=180)
+                           env=dict(env, PITWALL_URL=url), check=True, timeout=600 if args.all_sensors else 180)
         stress(url)
     finally:
         proc.terminate()

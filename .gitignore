@@ -10,3 +10,8 @@ __pycache__/
 .env
 .env.*
 /.weekend-cache/
+
+/.pilot-cache/
+/reports/executed/
+/reports/pilots/laps.csv
+/reports/pilots/visits.csv

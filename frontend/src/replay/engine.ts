@@ -17,6 +17,9 @@ export type Visit = {
   kind: "IN PIT" | "IN GARAGE" | "RED FLAG";
   estimated: boolean;
   estimated_hold?: boolean;
+  arrival?: number;
+  clock_source?: "recovered" | "realigned" | "agreement" | "open_only";
+  sampling?: "high" | "medium";
 };
 export type Car = {
   code?: string;
@@ -28,17 +31,26 @@ export type Car = {
 };
 
 export function phase(v: Visit, time: number) {
-  const transit = v.end - v.entry - v.hold;
-  const arrival = v.entry + transit / 2;
-  const still = time >= arrival && time < arrival + v.hold;
-  const progress = Math.max(
-    0,
-    Math.min(
-      1,
-      (time - v.entry - Math.min(v.hold, Math.max(0, time - arrival))) /
-        transit,
-    ),
-  );
+  const hold =
+    Number.isFinite(v.hold) && v.hold > 0 && v.hold < v.end - v.entry
+      ? v.hold
+      : 0;
+  const arrival =
+    v.arrival !== undefined && v.arrival > v.entry && v.arrival + hold < v.end
+      ? v.arrival
+      : v.entry + (v.end - v.entry - hold) / 2;
+  const departure = arrival + hold;
+  const still = time >= arrival && time < departure;
+  const progress =
+    time <= v.entry
+      ? 0
+      : time >= v.end
+        ? 1
+        : time < arrival
+          ? (time - v.entry) / (2 * (arrival - v.entry))
+          : still
+            ? 0.5
+            : 0.5 + (time - departure) / (2 * (v.end - departure));
   return { progress, still, arrival };
 }
 

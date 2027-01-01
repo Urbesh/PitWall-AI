@@ -50,4 +50,22 @@ Select the Python interpreter from .venv in the notebook kernel picker. Run cell
 | [21 · Replay](21-Replay.ipynb) | Check an exact timing boundary | [Replay engine](../docs/Lesson21.md) |
 | [22 · Telemetry](22-Telemetry.ipynb) | Synchronise independent telemetry streams | [Circuit reconstruction](../docs/Lesson22.md) |
 
+## Upgrade studies
+
+[30 · Telemetry and pace](30-Telemetry-Pace.ipynb) · [Model evaluation](../docs/telemetry-model.md)
+
+[29 · Replay integration](29-Replay-Integration.ipynb) · [Telemetry build guide](../docs/replay-integration.md)
+
+[28 · Pit clock alignment](28-Pit-Clocks.ipynb) · [Synchronization guide](../docs/synchronization.md)
+
+[27 · Pit-stop reliability](27-Pit-Reliability.ipynb) · [Detector guide](../docs/stops.md)
+
+[26 · Independent validation](26-Independent-Validation.ipynb) · [Parquet and collection guide](../docs/validation.md)
+
+[25 · Telemetry gaps](25-Telemetry-Gaps.ipynb) · [Gap analysis guide](../docs/gaps.md)
+
+[24 · Four-race pilot](24-Pilot-Collection.ipynb) · [Collection guide](../docs/pilots.md)
+
+[23 · Historical data audit](23-Historical-Audit.ipynb) · [Decisions and evidence](../docs/upgrades.md)
+
 [Project home](../README.md) · [Detailed development history](../docs/progress.md) · [Run all notebooks](../docs/reproduction.md)

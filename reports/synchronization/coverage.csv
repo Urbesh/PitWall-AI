@@ -1,0 +1,71 @@
+session,race,year,split,visits,labels,agreement,realigned,recovered,unresolved,duration_conflict,duplicate,open_only,telemetry,fingerprint,common,before_pairs,before_sum_ms,before_max_ms,before_estimates,before_common_ms,after_pairs,after_sum_ms,after_max_ms,after_estimates,after_common_ms
+7953,Bahrain Grand Prix,2023,expansion,50,0,0,0,50,0,0,0,0,True,edd207d3400d32bcb99bcea9c03b1533f62e363e8ce78b0c562ed86097aa0a58,0,0,0,,0,0,0,0,,47,0
+7779,Saudi Arabian Grand Prix,2023,expansion,24,0,0,0,24,0,0,0,0,False,,,,,,,,,,,,
+7787,Australian Grand Prix,2023,previous,65,0,0,0,19,46,0,0,0,True,36b3a1906251b495a18647ae93aea639242e13a7a1a63bed9dcdd3267ac9bb7f,0,0,0,,0,0,0,0,,13,0
+9070,Azerbaijan Grand Prix,2023,expansion,23,0,0,0,23,0,0,0,0,False,,,,,,,,,,,,
+9078,Miami Grand Prix,2023,expansion,20,0,0,0,20,0,0,0,0,False,,,,,,,,,,,,
+9094,Monaco Grand Prix,2023,expansion,37,0,0,0,37,0,0,0,0,False,,,,,,,,,,,,
+9102,Spanish Grand Prix,2023,expansion,43,0,43,0,0,0,0,0,0,False,,,,,,,,,,,,
+9110,Canadian Grand Prix,2023,expansion,33,0,33,0,0,0,0,0,0,False,,,,,,,,,,,,
+9118,Austrian Grand Prix,2023,expansion,63,0,63,0,0,0,0,0,0,False,,,,,,,,,,,,
+9126,British Grand Prix,2023,expansion,24,0,24,0,0,0,0,0,0,False,,,,,,,,,,,,
+9133,Hungarian Grand Prix,2023,expansion,36,0,36,0,0,0,0,0,0,False,,,,,,,,,,,,
+9141,Belgian Grand Prix,2023,expansion,37,0,37,0,0,0,0,0,0,False,,,,,,,,,,,,
+9149,Dutch Grand Prix,2023,expansion,101,0,101,0,0,0,0,0,0,False,,,,,,,,,,,,
+9157,Italian Grand Prix,2023,expansion,25,0,25,0,0,0,0,0,0,False,,,,,,,,,,,,
+9165,Singapore Grand Prix,2023,expansion,25,0,25,0,0,0,0,0,0,False,,,,,,,,,,,,
+9173,Japanese Grand Prix,2023,previous,43,0,43,0,0,0,0,0,0,True,f9912fb2e9800198fc5b51489a4167fd591546786f2443e7794014baaa141adb,0,0,0,,36,0,0,0,,36,0
+9221,Qatar Grand Prix,2023,expansion,54,0,54,0,0,0,0,0,0,False,,,,,,,,,,,,
+9213,United States Grand Prix,2023,expansion,36,0,36,0,0,0,0,0,0,False,,,,,,,,,,,,
+9181,Mexico City Grand Prix,2023,expansion,38,0,38,0,0,0,0,0,0,False,,,,,,,,,,,,
+9205,São Paulo Grand Prix,2023,expansion,67,0,67,0,0,0,0,0,0,False,,,,,,,,,,,,
+9189,Las Vegas Grand Prix,2023,expansion,31,0,31,0,0,0,0,0,0,False,,,,,,,,,,,,
+9197,Abu Dhabi Grand Prix,2023,expansion,37,0,37,0,0,0,0,0,0,False,,,,,,,,,,,,
+9472,Bahrain Grand Prix,2024,expansion,43,0,43,0,0,0,0,0,0,True,28edbf7063d1e99614a711503ced1503173f9b7b38e0eafd47c7d35cba0bbc20,0,0,0,,41,0,0,0,,41,0
+9480,Saudi Arabian Grand Prix,2024,expansion,19,0,19,0,0,0,0,0,0,False,,,,,,,,,,,,
+9488,Australian Grand Prix,2024,expansion,36,0,36,0,0,0,0,0,0,False,,,,,,,,,,,,
+9496,Japanese Grand Prix,2024,expansion,54,0,54,0,0,0,0,0,0,False,,,,,,,,,,,,
+9673,Chinese Grand Prix,2024,expansion,40,0,40,0,0,0,0,0,0,False,,,,,,,,,,,,
+9507,Miami Grand Prix,2024,expansion,28,0,28,0,0,0,0,0,0,False,,,,,,,,,,,,
+9515,Emilia Romagna Grand Prix,2024,expansion,27,0,27,0,0,0,0,0,0,False,,,,,,,,,,,,
+9523,Monaco Grand Prix,2024,expansion,23,0,23,0,0,0,0,0,0,False,,,,,,,,,,,,
+9531,Canadian Grand Prix,2024,expansion,42,0,42,0,0,0,0,0,0,False,,,,,,,,,,,,
+9539,Spanish Grand Prix,2024,expansion,42,0,42,0,0,0,0,0,0,False,,,,,,,,,,,,
+9550,Austrian Grand Prix,2024,previous,45,0,45,0,0,0,0,0,0,True,a802a75e6dc5971bda3ed14f9e75d8574a944f7d937d1bed1ae6df5a5130a974,0,0,0,,43,0,0,0,,43,0
+9558,British Grand Prix,2024,expansion,45,0,44,0,0,0,0,0,1,False,,,,,,,,,,,,
+9566,Hungarian Grand Prix,2024,expansion,40,0,40,0,0,0,0,0,0,False,,,,,,,,,,,,
+9574,Belgian Grand Prix,2024,expansion,34,0,34,0,0,0,0,0,0,False,,,,,,,,,,,,
+9582,Dutch Grand Prix,2024,expansion,26,0,26,0,0,0,0,0,0,False,,,,,,,,,,,,
+9590,Italian Grand Prix,2024,expansion,30,0,30,0,0,0,0,0,0,False,,,,,,,,,,,,
+9598,Azerbaijan Grand Prix,2024,expansion,22,0,22,0,0,0,0,0,0,False,,,,,,,,,,,,
+9606,Singapore Grand Prix,2024,expansion,23,0,23,0,0,0,0,0,0,False,,,,,,,,,,,,
+9617,United States Grand Prix,2024,expansion,23,23,23,0,0,0,0,0,0,False,,,,,,,,,,,,
+9625,Mexico City Grand Prix,2024,expansion,21,21,21,0,0,0,0,0,0,False,,,,,,,,,,,,
+9636,São Paulo Grand Prix,2024,expansion,35,12,35,0,0,0,0,0,0,False,,,,,,,,,,,,
+9644,Las Vegas Grand Prix,2024,expansion,39,38,39,0,0,0,0,0,0,False,,,,,,,,,,,,
+9655,Qatar Grand Prix,2024,expansion,60,27,60,0,0,0,0,0,0,False,,,,,,,,,,,,
+9662,Abu Dhabi Grand Prix,2024,expansion,28,28,28,0,0,0,0,0,0,False,,,,,,,,,,,,
+9693,Australian Grand Prix,2025,expansion,82,34,82,0,0,0,0,0,0,False,,,,,,,,,,,,
+9998,Chinese Grand Prix,2025,expansion,25,24,25,0,0,0,0,0,0,False,,,,,,,,,,,,
+10006,Japanese Grand Prix,2025,expansion,21,21,20,1,0,0,0,0,0,True,cead44f83391f4272f6746cc549bb80828765b7b02f58f43f44ef6a89acbf6c5,16,16,1800,400,16,1800,16,1800,400,16,1800
+10014,Bahrain Grand Prix,2025,previous,42,40,42,0,0,0,0,0,0,True,28e54fff202ad27fbfd16a5a3bffa228da3b84ec343ad216b0f51d0d920a7b22,32,32,4992,441,34,4992,32,4992,441,34,4992
+10022,Saudi Arabian Grand Prix,2025,expansion,19,19,19,0,0,0,0,0,0,False,,,,,,,,,,,,
+10033,Miami Grand Prix,2025,expansion,18,18,18,0,0,0,0,0,0,False,,,,,,,,,,,,
+9987,Emilia Romagna Grand Prix,2025,expansion,37,37,37,0,0,0,0,0,0,False,,,,,,,,,,,,
+9979,Monaco Grand Prix,2025,previous,40,39,40,0,0,0,0,0,0,True,2a98a0f60823fb90ad4e6b6131c6cbb16d3413b61cdb350725f1184281e1cf7f,32,32,4239,420,32,4239,32,4239,420,32,4239
+9971,Spanish Grand Prix,2025,previous,54,54,51,1,0,2,0,0,0,True,cc1fc43f7b24ba499b77f13cd58f5186a8691269b644ccb1d92b22376a185187,44,46,6401,459,46,6280,45,6641,459,45,6280
+9963,Canadian Grand Prix,2025,previous,82,33,82,0,0,0,0,0,0,True,2d9d763828e162001113090d2de16f42545081a8f02483776fba218b6f28599f,31,31,4117,380,31,4117,31,4117,380,31,4117
+9955,Austrian Grand Prix,2025,new,32,32,31,0,0,0,0,0,1,True,94388b2c2c4f770f011142b7c2437cf88de100e102a218b1b6006f35a1eb1350,29,29,4058,440,29,4058,29,4058,440,29,4058
+9947,British Grand Prix,2025,previous,35,28,34,0,0,1,0,0,0,True,4a34c712faa5ceb5417cf93715c33c97c136cdf44a1c209e1407adc24a49d78a,25,26,5102,539,31,4902,25,4902,539,30,4902
+9939,Belgian Grand Prix,2025,previous,26,26,26,0,0,0,0,0,0,True,0887b3d468eb82c4fdc049950a0038a45bcae19789e64769064389f60d471740,22,22,3733,1180,22,3733,22,3733,1180,22,3733
+9928,Hungarian Grand Prix,2025,new,29,27,29,0,0,0,0,0,0,True,5d7f617a828cb33c0dccac78ff27ac675151fa88ea2094b75802fab0ec0a7794,26,26,2937,299,28,2937,26,2937,299,28,2937
+9920,Dutch Grand Prix,2025,new,40,39,40,0,0,0,0,0,0,True,693b9fc33002fdecb46b9accd2863a2ea26c6f790606c570d2986d84676fea3a,32,32,4619,499,33,4619,32,4619,499,33,4619
+9912,Italian Grand Prix,2025,previous,19,19,19,0,0,0,0,0,0,True,2b3d916b026bf5ff15f0124e89e335e8095315f96f1fb941082dc1bd8527c6c8,18,18,2782,479,18,2782,18,2782,479,18,2782
+9904,Azerbaijan Grand Prix,2025,expansion,21,20,21,0,0,0,0,0,0,False,,,,,,,,,,,,
+9896,Singapore Grand Prix,2025,expansion,23,21,23,0,0,0,0,0,0,False,,,,,,,,,,,,
+9888,United States Grand Prix,2025,expansion,21,21,21,0,0,0,0,0,0,False,,,,,,,,,,,,
+9877,Mexico City Grand Prix,2025,expansion,27,25,26,1,0,0,0,0,0,True,84ec7d1b2ac46a51de88ed55b2ee901f7655b0ed11126b1d2fa04add6fb4bf49,20,20,2443,321,21,2443,21,2443,321,22,2443
+9869,São Paulo Grand Prix,2025,expansion,37,36,36,0,0,1,0,0,0,False,,,,,,,,,,,,
+9858,Las Vegas Grand Prix,2025,expansion,23,22,23,0,0,0,0,0,0,False,,,,,,,,,,,,
+9850,Qatar Grand Prix,2025,expansion,41,41,41,0,0,0,0,0,0,False,,,,,,,,,,,,
+9839,Abu Dhabi Grand Prix,2025,previous,27,26,26,0,0,1,0,0,0,True,9d92d4bd625288ab6a17113e9c8b7c425476a7589fa87dbf0a9ab6cdb458e4a7,23,24,3845,640,25,3624,23,3624,640,24,3624

@@ -15,7 +15,7 @@ class TestAPI(unittest.TestCase):
 
     def test_ready(self):
         self.assertEqual(self.client.get("/health").json()["replay_sessions"], 70)
-        self.assertEqual(self.client.get("/health").json()["sensor_sessions"], 5)
+        self.assertGreaterEqual(self.client.get("/health").json()["sensor_sessions"], 5)
         self.assertEqual(self.client.get("/docs").status_code, 200)
         paths = self.client.get("/openapi.json").json()["paths"]
         self.assertEqual(len(paths), 12)
@@ -112,7 +112,7 @@ class TestAPI(unittest.TestCase):
 
     def test_telemetry(self):
         from bisect import bisect_right
-        self.assertEqual(self.client.get("/telemetry?session_key=9472").status_code, 404)
+        self.assertEqual(self.client.get("/telemetry?session_key=9086").status_code, 404)
         for session in (9550,9566,9590,9598,9606):
             response = self.client.get(f"/telemetry?session_key={session}")
             self.assertEqual(response.status_code, 200)

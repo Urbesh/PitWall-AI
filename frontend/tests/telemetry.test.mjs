@@ -138,3 +138,93 @@ test("pit transit, stationary service and sector splits survive seeking", () => 
   v.hold = 0;
   assert.equal(frame(car, 105000).status, "IN PIT");
 });
+
+test("10,000 asymmetric holds freeze and release at the measured boundaries", () => {
+  let seed = 701;
+  const draw = (n) => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed % n;
+  };
+  for (let i = 0; i < 10000; i++) {
+    const entry = 1000 + draw(90000),
+      arrival = entry + 1 + draw(40000);
+    const hold = 1 + draw(60000),
+      end = arrival + hold + 1 + draw(30000);
+    const v = { lap: 1, entry, end, arrival, hold, kind: "IN PIT" };
+    const car = {
+      number: 1,
+      laps: [{ lap: 1, start_ms: 0, end_ms: end + 1 }],
+      visits: [v],
+    };
+    let last = 0;
+    for (const t of [
+      entry,
+      arrival - 1,
+      arrival,
+      arrival + hold - 1,
+      arrival + hold,
+      end - 1,
+    ]) {
+      const f = frame(car, t);
+      assert.ok(f.lane.progress >= last && f.lane.progress <= 1);
+      assert.equal(f.lane.still, t >= arrival && t < arrival + hold);
+      if (f.lane.still) assert.equal(f.lane.progress, 0.5);
+      last = f.lane.progress;
+    }
+    assert.equal(frame(car, end).visit, undefined);
+    assert.equal(frame(car, arrival).status, "STOPPED");
+  }
+});
+test("impossible pit windows fail validation", () => {
+  const car = {
+    number: 1,
+    laps: [{ lap: 1, start_ms: 0, end_ms: 12000, compound: "SOFT" }],
+  };
+  const visit = { entry: 500, end: 10500, hold: 2100, arrival: 3500 };
+  const check = (visits) => validateResponse("replay", [{ ...car, visits }]);
+  check([visit]);
+  for (const bad of [
+    { hold: -1 },
+    { hold: 10000 },
+    { arrival: 400 },
+    { arrival: 10000 },
+    { end: Infinity },
+    { entry: NaN },
+  ]) {
+    assert.throws(() => check([{ ...visit, ...bad }]));
+  }
+  assert.throws(() => check([visit, visit]));
+});
+test("malformed car samples are isolated without losing the entire map", () => {
+  const valid = { xy: [[0, 20, 35]], sensors: [[0, 0, null, 0, 0, 0]] };
+  const packet = {
+    session: 1,
+    track: [
+      [0, 0],
+      [100, 150],
+      [200, 0],
+    ],
+    reference: { number: 1, lap: 2 },
+  };
+  for (const bad of [
+    { xy: [[0, 601, 50]] },
+    {
+      xy: [
+        [0, 5, 5],
+        [0, 6, 6],
+      ],
+    },
+    { xy: [[0.5, 10, 10]] },
+    { sensors: [[0, 451, null, 1, 5, 9000]] },
+    { sensors: [[0, 10, 101, 1, 2, 12000]] },
+    { sensors: [[0, 0, 0, 2, 0, 0]] },
+    { sensors: [[0, 0, 0, 1, -1, 0]] },
+    { sensors: [[0, 0, 0, 1, 0, Infinity]] },
+  ]) {
+    const value = validateTelemetry(
+      { ...packet, cars: { 1: valid, 2: { ...valid, ...bad } } },
+      1,
+    );
+    assert.deepEqual(value.cars, { 1: valid });
+  }
+});

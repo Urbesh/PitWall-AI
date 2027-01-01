@@ -1,0 +1,9 @@
+split,quality,visits,labels,estimates,paired,sum_ms,median_ms,max_ms,over_1s,baseline_pairs,baseline_sum_ms,common,common_before_ms,common_after_ms
+development,high,86,36,86,36,5823,130.5,1180,1,36,5820,36,5820,5823
+development,low,9,7,9,7,999,60,340,0,1,23780,1,23780,60
+development,medium,113,79,112,79,12879,140,640,0,74,18035,74,18035,12357
+development,unknown,92,16,0,0,0,,,0,13,18460,0,0,0
+test,high,49,48,49,48,5965,99.5,459,0,48,5958,48,5958,5965
+test,low,4,4,4,4,1100,340.0,380,0,2,3680,2,3680,420
+test,medium,107,58,58,57,8445,140,441,0,53,12943,53,12943,7806
+test,unknown,18,17,0,0,0,,,0,13,22041,0,0,0

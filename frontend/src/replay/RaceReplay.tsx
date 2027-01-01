@@ -34,10 +34,10 @@ export function RaceReplay({ race }: { race: Race }) {
         get={(s) =>
           Promise.all([
             api<Car[]>("replay?session_key=" + session, s),
-            race.sensors
+            race.strategy_model
               ? null
               : api<Outline>("outline?session_key=" + session, s),
-            race.sensors
+            race.strategy_model
               ? null
               : api<Report>("backtest?session_key=" + session, s),
             !race.sensors
@@ -135,7 +135,7 @@ function Player({
       telemetry &&
       f.visit &&
       reading(telemetry.cars[c.number]?.sensors ?? [], time);
-    if (sample && f.visit?.kind === "IN PIT")
+    if (sample && f.visit?.kind === "IN PIT" && f.visit.arrival === undefined)
       f.status = sample[1] === 0 ? "STOPPED" : "IN PIT";
     return f;
   });
@@ -182,15 +182,24 @@ function Player({
               <>
                 {" "}
                 · {interval(selected.visit.end - time)} remaining
-                {selected.visit.estimated ||
-                selected.visit.estimated_hold ||
-                selected.visit.kind !== "IN PIT"
-                  ? " · estimated"
-                  : selected.visit.hold && selected.visit.kind === "IN PIT"
-                    ? " · " +
-                      (selected.visit.hold / 1000).toFixed(1) +
-                      "s service"
-                    : ""}
+                {selected.visit.arrival !== undefined ? (
+                  <>
+                    {" · "}
+                    {(selected.visit.hold / 1000).toFixed(2)}s
+                    {selected.visit.estimated_hold
+                      ? " estimated stop"
+                      : " recorded stop"}
+                    {selected.visit.estimated ? " · aligned clock" : ""}
+                  </>
+                ) : selected.visit.estimated ||
+                  selected.visit.estimated_hold ||
+                  selected.visit.kind !== "IN PIT" ? (
+                  " · estimated"
+                ) : selected.visit.hold && selected.visit.kind === "IN PIT" ? (
+                  " · " + (selected.visit.hold / 1000).toFixed(1) + "s service"
+                ) : (
+                  ""
+                )}
               </>
             )}
           </div>
@@ -211,6 +220,7 @@ function Player({
               <>
                 OpenF1 · Approximate positions · Track from #
                 {telemetry.reference.number}, lap {telemetry.reference.lap}
+                {" · Dashed markers use lap timing"}
               </>
             ) : outline ? (
               "OpenF1 track · Car #" +
@@ -224,6 +234,7 @@ function Player({
           </small>
           {!telemetry && (
             <small className="motionNote">
+              {outline && "Sensor trace unavailable. "}
               Dashed lane is schematic. Service placement is estimated. Missing
               tyre-change times use 2.5s. Use 1× to watch stops.
             </small>
@@ -484,7 +495,7 @@ function Circuit({
   }, [shape]);
   const start = points[0];
   const lane = useMemo(() => {
-    if (!points.length || telemetry) return null;
+    if (!points.length) return null;
     const from = points[Math.floor(points.length * entryFraction)],
       to = points[Math.floor(points.length * exitFraction)];
     const dx = to.x - from.x,
@@ -515,7 +526,7 @@ function Circuit({
         " " +
         to.y,
     };
-  }, [points, telemetry, start]);
+  }, [points, start]);
   return (
     <svg viewBox="0 0 600 350" aria-label="Estimated car positions">
       <path
@@ -534,7 +545,7 @@ function Circuit({
         fill="none"
       />
       <path d={shape} stroke="#65707e" strokeDasharray="6 7" fill="none" />
-      {lane && (
+      {lane && !telemetry && (
         <g aria-label="Estimated pit lane">
           <path d={lane.d} fill="none" stroke="#142129" strokeWidth="9" />
           <path
@@ -577,11 +588,21 @@ function Circuit({
             Number(a.car.number === number) - Number(b.car.number === number),
         )
         .map((f) => {
-          const p = telemetry
-            ? position(telemetry.cars[f.car.number]?.xy ?? [], time)
-            : f.lane && lane
+          // Anchor the marker through a supported stop to avoid GPS drift.
+          const clock =
+            f.lane?.still &&
+            f.visit &&
+            (f.visit.arrival !== undefined || f.visit.kind !== "IN PIT")
+              ? f.lane.arrival + f.visit.hold / 2
+              : time;
+          const measured =
+            telemetry &&
+            position(telemetry.cars[f.car.number]?.xy ?? [], clock);
+          const p =
+            measured ??
+            (f.lane && lane
               ? lane.point(f.lane.progress)
-              : points[Math.floor(f.fraction * points.length)];
+              : points[Math.floor(f.fraction * points.length)]);
           if (!p) return null;
           const n = f.car.number,
             hot = n === number;
@@ -589,6 +610,7 @@ function Circuit({
             <g
               key={n}
               data-car={n}
+              data-position={measured ? "sensor" : "estimated"}
               data-status={f.status}
               transform={"translate(" + p.x + " " + p.y + ")"}
               onClick={() => focus(n)}
@@ -598,6 +620,15 @@ function Circuit({
                 Car {n} · {f.status} · Lap {f.active!.lap} ·{" "}
                 {f.active!.compound}
               </title>
+              {telemetry && !measured && (
+                <circle
+                  r={hot ? 19 : 14}
+                  stroke="#ffbf63"
+                  strokeWidth="2"
+                  strokeDasharray="4 3"
+                  fill="none"
+                />
+              )}
               {hot && <circle r="21" fill="#ff563b55" />}
               <circle
                 r={hot ? 15 : 10}

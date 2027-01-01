@@ -1,5 +1,7 @@
 # PitWall AI
 
+[Telemetry model evaluation](docs/telemetry-model.md) · [Full sensor replay](docs/replay-integration.md) · [Clock alignment](docs/synchronization.md) · [Pit-stop reliability](docs/stops.md) · [Independent validation](docs/validation.md) · [Telemetry gap study](docs/gaps.md) · [Four-race data pilot](docs/pilots.md) · [Upgrade journal](docs/upgrades.md) · [Historical data audit](notebooks/23-Historical-Audit.ipynb)
+
 [Three-season dashboard guide](docs/seasons.md) · 22 races in 2023, 24 in 2024 and 24 in 2025.
 
 [Race weekend guide](docs/race-weekend.md) · Start the timing monitor with `uv run python -m pitwall.weekend` after building the dashboard. Choose recorded timing or sign in to OpenF1 for live access.
@@ -12,6 +14,8 @@
 
 ## Start here
 
+New to F1? The dashboard opens a guided tour on your first visit. Use **Next** and **Previous** to follow the highlighted charts. **Skip tour** or Escape returns to the dashboard. Select **Tour** beside the page title to replay it.
+
 | Goal | Start with |
 |---|---|
 | Understand the project in five minutes | [Decisions, evidence and limitations](docs/methodology.md) |
@@ -22,7 +26,7 @@
 
 ## Run locally
 
-Extract the full archive. Open the folder containing this README and pyproject.toml. You need Python 3.12, uv, and Node.js with npm. Node 20.20.2 was used for verification. Dependency installation can require internet access. The full archive includes the model, processed data and 70 timed replays, including five with car telemetry.
+Extract the full archive. Open the folder containing this README and pyproject.toml. You need Python 3.12, uv, and Node.js with npm. Node 20.20.2 was used for verification. Dependency installation can require internet access. The repository includes 70 timed replays and five original sensor files. The [Phase 7 build](docs/replay-integration.md) enables all 70 sensor replays locally. Generated files stay outside Git.
 
 In the first terminal, start FastAPI.
 

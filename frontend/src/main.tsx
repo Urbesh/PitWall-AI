@@ -1,6 +1,7 @@
 import { Load } from "./components/Load";
 import { RaceReplay } from "./replay/RaceReplay";
-import { useState } from "react";
+import { firstVisit, Guide, steps } from "./components/Guide";
+import { useState, useRef, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { Flag } from "lucide-react";
 import { Strategy } from "./views/Strategy";
@@ -20,11 +21,13 @@ const tabs = [
   "Race weekend",
 ];
 function SeasonViews({
+  preview = false,
   races,
   tab,
   id,
   change,
 }: {
+  preview?: boolean;
   races: Race[];
   tab: number;
   id: number;
@@ -80,7 +83,7 @@ function SeasonViews({
         ) : tab === 1 ? (
           <RaceReplay race={race} />
         ) : tab === 2 ? (
-          <Duel race={race} />
+          <Duel race={race} preview={preview} />
         ) : (
           <Backtests race={race} />
         )}
@@ -91,7 +94,20 @@ function SeasonViews({
 
 function App() {
   const [race, change] = useState(9550);
-  const [tab, setTab] = useState(location.hash.startsWith("#weekend") ? 4 : 0);
+  const [selectedTab, setTab] = useState(
+    location.hash.startsWith("#weekend") ? 4 : 0,
+  );
+  const [entered, setEntered] = useState(() => !firstVisit());
+  const [step, go] = useState<number | null>(() => (entered ? null : 0));
+  const tab = step === null ? selectedTab : steps[step][0];
+  const restore = useRef<number | null>(step === null ? null : 0);
+  useLayoutEffect(() => {
+    if (step === null && restore.current !== null) {
+      window.scrollTo(0, restore.current);
+      restore.current = null;
+      document.getElementById("tour-start")?.focus({ preventScroll: true });
+    }
+  }, [step]);
   return (
     <>
       <header>
@@ -120,23 +136,70 @@ function App() {
             <span aria-hidden="true">0{tab + 1}</span>
             <h1>{tabs[tab]}</h1>
           </div>
-          <small>
-            <Flag size={14} />{" "}
-            {tab === 4
-              ? "Timing monitor"
-              : tab === 2
-                ? "Hypothetical duel"
-                : "Historical replay"}
-          </small>
+          <div className="tour-tools">
+            <small>
+              <Flag size={14} />{" "}
+              {tab === 4
+                ? "Timing monitor"
+                : tab === 2
+                  ? "Hypothetical duel"
+                  : "Historical replay"}
+            </small>
+            <button
+              id="tour-start"
+              onClick={() => {
+                restore.current = scrollY;
+                go(0);
+              }}
+            >
+              Tour
+            </button>
+          </div>
         </div>
-        {tab === 4 ? (
-          <Weekend />
-        ) : (
-          <Load get={(s) => api<Race[]>("races?all_seasons=true", s)}>
-            {(races) => (
-              <SeasonViews races={races} tab={tab} id={race} change={change} />
+        {step !== null && (
+          <div id="tour-preview">
+            {tab === 4 ? (
+              <Weekend preview />
+            ) : (
+              <Load get={(s) => api<Race[]>("races?all_seasons=true", s)}>
+                {(races) => (
+                  <SeasonViews
+                    races={races}
+                    tab={tab}
+                    id={9550}
+                    preview
+                    change={() => {}}
+                  />
+                )}
+              </Load>
             )}
-          </Load>
+            <Guide
+              index={step}
+              go={go}
+              close={() => {
+                setEntered(true);
+                go(null);
+              }}
+            />
+          </div>
+        )}
+        {entered && (
+          <div hidden={step !== null}>
+            {selectedTab === 4 ? (
+              <Weekend />
+            ) : (
+              <Load get={(s) => api<Race[]>("races?all_seasons=true", s)}>
+                {(races) => (
+                  <SeasonViews
+                    races={races}
+                    tab={selectedTab}
+                    id={race}
+                    change={change}
+                  />
+                )}
+              </Load>
+            )}
+          </div>
         )}
         <footer>
           PITWALL AI　 /　 OpenF1 timing data　 /　 Experimental strategy model

@@ -9,6 +9,10 @@ const vite = await createServer({
   optimizeDeps: { noDiscovery: true, include: [] },
 });
 const { frame } = await vite.ssrLoadModule("/src/replay/engine.ts");
+const { validateTelemetry, position, reading } = await vite.ssrLoadModule(
+  "/src/replay/Telemetry.tsx",
+);
+const { validateResponse } = await vite.ssrLoadModule("/src/services/api.ts");
 await vite.close();
 async function get(route) {
   const r = await fetch(base + "/api/" + route);
@@ -17,6 +21,11 @@ async function get(route) {
 }
 const races = await get("races?all_seasons=true");
 assert.equal(races.length, 70);
+let sensorSessions = 0,
+  aligned = 0,
+  samples = 0,
+  sensorCars = 0;
+const full = process.env.PITWALL_VERIFY_ALL_SENSORS === "1";
 let laps = 0,
   cars = 0,
   checks = 0,
@@ -25,6 +34,35 @@ let laps = 0,
   visits = 0;
 for (const { session_key: key } of races) {
   const field = await get("replay?session_key=" + key);
+  validateResponse("replay", field);
+  if (full) {
+    const raw = await get("telemetry?session_key=" + key);
+    const data = validateTelemetry(raw, key);
+    assert.ok(data, "Unusable sensor file " + key);
+    assert.equal(
+      Object.keys(data.cars).length,
+      Object.keys(raw.cars).length,
+      "Rejected trace " + key,
+    );
+    sensorSessions++;
+    for (const car of field) {
+      const trace = data.cars[car.number];
+      if (!trace) continue;
+      const { xy, sensors } = trace;
+      if (xy.length && sensors.length) sensorCars++;
+      samples += xy.length + sensors.length;
+      for (const stream of [xy, sensors]) {
+        if (!stream.length) continue;
+        for (const i of [0, Math.floor(stream.length / 2), stream.length - 1]) {
+          const row = stream[i];
+          if (stream === xy)
+            assert.deepEqual(position(xy, row[0]), { x: row[1], y: row[2] });
+          else assert.equal(reading(sensors, row[0]), row);
+        }
+      }
+    }
+    console.log("Validated telemetry", key, sensorSessions);
+  }
   for (const car of field) {
     cars++;
     for (const lap of car.laps) {
@@ -47,9 +85,22 @@ for (const { session_key: key } of races) {
     }
     for (const v of car.visits) {
       visits++;
+      if (v.arrival !== undefined) {
+        assert.equal(
+          frame(car, v.arrival).status,
+          "STOPPED",
+          key + "/" + car.number + "/" + v.lap,
+        );
+        assert.equal(frame(car, v.arrival + v.hold - 1).lane.progress, 0.5);
+        assert.equal(frame(car, v.arrival + v.hold).lane.still, false);
+        if (v.clock_source === "realigned") aligned++;
+      }
       if (v.kind === "IN PIT" && v.hold)
         v.estimated_hold ? estimated++ : service++;
-      const middle = (v.entry + v.end) / 2;
+      const middle =
+        v.arrival === undefined
+          ? (v.entry + v.end) / 2
+          : v.arrival + v.hold / 2;
       for (const t of [v.entry, v.entry + 1, middle, v.end - 1]) {
         const f = frame(car, t);
         checks++;
@@ -65,5 +116,10 @@ for (const { session_key: key } of races) {
       assert.notEqual(frame(car, v.end).visit, v);
     }
   }
+}
+if (full) {
+  assert.equal(sensorSessions, 70);
+  assert.equal(aligned, 3);
+  console.log({ sensorSessions, sensorCars, samples, aligned });
 }
 console.log({ cars, laps, checks, service, estimated, visits });

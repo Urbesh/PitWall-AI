@@ -1,0 +1,125 @@
+.tour-tools {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+#tour-start {
+  padding: 8px 13px;
+  color: #eee;
+  background: transparent;
+  border: 1px solid #51565c;
+}
+@media (max-width: 450px) {
+  .title .screenTitle > span {
+    display: none;
+  }
+  .title .screenTitle h1 {
+    font-size: 28px;
+  }
+}
+#tour-preview {
+  padding-bottom: 75vh;
+}
+html:has(.tour[open]) {
+  overflow: hidden;
+}
+dialog.tour {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  max-width: none;
+  max-height: none;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  border: none;
+  color: #fff;
+  overflow: hidden;
+}
+.tour::backdrop {
+  background: transparent;
+}
+.tour:has(.tour-ring[hidden]) {
+  background: #06080ad9;
+}
+.tour-ring {
+  position: absolute;
+  border-radius: 7px;
+  border: 2px solid var(--red);
+  box-shadow: 0 0 0 150vmax #030507c9;
+}
+.tour-card {
+  position: absolute;
+  width: min(410px, 100% - 20px);
+  max-height: calc(100% - 16px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 14px 22px 20px;
+  border-radius: 10px;
+  border: 1px solid #494e53;
+  background: #191d21;
+  box-shadow: 0 14px 55px #0008;
+}
+.tour-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.tour-line strong {
+  color: #ff816a;
+  font: 600 12px var(--mono);
+  letter-spacing: 1px;
+}
+.tour-line button {
+  background: transparent;
+  color: #ddd;
+  padding: 11px 0;
+}
+.tour-line button:disabled {
+  color: #888;
+  cursor: default;
+}
+.tour-line .tour-next {
+  background: var(--red);
+  color: #100e0d;
+  padding: 11px 26px;
+}
+.tour-progress {
+  height: 3px;
+  background: #383e43;
+}
+.tour-progress div {
+  background: var(--red);
+  height: 100%;
+}
+.tour-card h2 {
+  font: italic 700 29px/1.05 var(--display);
+  margin: 18px 0 8px;
+  outline: none;
+}
+.tour-card p {
+  color: #dae0e5;
+  font-size: 15px;
+  line-height: 1.5;
+  margin: 0 0 18px;
+}
+.tour-note {
+  color: #bbc1c9;
+  margin-bottom: 10px;
+  font-size: 13px;
+}
+@media (max-width: 480px), (max-height: 650px) {
+  .tour-card {
+    padding: 5px 15px 12px;
+  }
+  .tour-card h2 {
+    font-size: 24px;
+    margin-top: 12px;
+  }
+  .tour-card p {
+    font-size: 14px;
+    margin-bottom: 10px;
+    line-height: 1.4;
+  }
+}

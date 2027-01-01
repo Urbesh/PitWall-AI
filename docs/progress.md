@@ -1,6 +1,6 @@
 # PitWall AI · Development journal
 
-[Project home](../README.md) · [All 22 notebooks](../notebooks/README.md) · [Methods and decisions](methodology.md)
+[Upgrade journal](upgrades.md) · [Project home](../README.md) · [Notebook index](../notebooks/README.md) · [Methods and decisions](methodology.md)
 
 Run all commands from the project root. This journal follows the order in which the experiments were built. Later lessons extend the methods and interface described earlier.
 

@@ -114,12 +114,21 @@ export function Instruments({
 export function validateTelemetry(data: Telemetry, session: number) {
   if (
     data?.session !== session ||
+    !Number.isInteger(data.reference?.number) ||
     !data.reference?.number ||
+    !Number.isInteger(data.reference.lap) ||
     !data.reference.lap ||
     !Array.isArray(data.track) ||
     data.track.length < 3 ||
     !data.track.every(
-      (p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite),
+      (p) =>
+        Array.isArray(p) &&
+        p.length === 2 &&
+        p.every(Number.isFinite) &&
+        p[0] >= 0 &&
+        p[0] <= 600 &&
+        p[1] >= 0 &&
+        p[1] <= 350,
     ) ||
     !data.cars
   )
@@ -128,8 +137,11 @@ export function validateTelemetry(data: Telemetry, session: number) {
   for (const [id, trace] of Object.entries(data.cars)) {
     if (
       !Number.isInteger(+id) ||
+      +id <= 0 ||
+      String(+id) !== id ||
       !Array.isArray(trace?.xy) ||
-      !Array.isArray(trace?.sensors)
+      !Array.isArray(trace?.sensors) ||
+      (!trace.xy.length && !trace.sensors.length)
     )
       continue;
     if (
@@ -138,6 +150,11 @@ export function validateTelemetry(data: Telemetry, session: number) {
           Array.isArray(r) &&
           r.length === 3 &&
           r.every(Number.isFinite) &&
+          Number.isSafeInteger(r[0]) &&
+          r[1] >= 0 &&
+          r[1] <= 600 &&
+          r[2] >= 0 &&
+          r[2] <= 350 &&
           (!i || r[0] > a[i - 1][0]),
       )
     )
@@ -148,6 +165,15 @@ export function validateTelemetry(data: Telemetry, session: number) {
           Array.isArray(r) &&
           r.length === 6 &&
           r.every((v, k) => Number.isFinite(v) || (v === null && k === 2)) &&
+          Number.isSafeInteger(r[0]) &&
+          r[1] >= 0 &&
+          r[1] <= 450 &&
+          (r[2] === null || (r[2] >= 0 && r[2] <= 100)) &&
+          (r[3] === 0 || r[3] === 1) &&
+          r[4] >= 0 &&
+          r[4] <= 8 &&
+          r[5] >= 0 &&
+          r[5] <= 25000 &&
           (!i || r[0] > a[i - 1][0]),
       )
     )

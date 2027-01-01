@@ -42,14 +42,87 @@ const { chromium } = require("playwright-core"),
       }
     };
     await p.goto(process.env.PITWALL_URL || "http://127.0.0.1:5173");
+    const tour = p.getByRole("dialog");
+    let simulations = 0;
+    p.on("request", (r) => {
+      if (r.method() === "POST" && r.url().endsWith("/api/simulate"))
+        simulations++;
+    });
+    await tour.waitFor();
+    assert.ok(await tour.getByText("Previous").isDisabled());
+    await click("Next");
+    await click("Previous");
+    await tour.getByText("Welcome to PitWall AI").waitFor();
+    await click("Skip tour");
+    await p.reload();
     await p.locator(".hero").waitFor();
+    assert.equal(await tour.count(), 0);
+    await click("Tour");
+    for (let i = 1; i <= 15; i++) {
+      await tour.getByText("PITWALL / " + i + " OF 15").waitFor();
+      console.log("Tour", i);
+      for (const [width, height] of [
+        [1330, 920],
+        [320, 568],
+      ]) {
+        await p.setViewportSize({ width, height });
+        await p.waitForFunction(() => {
+          const ring = document
+            .querySelector(".tour-ring:not([hidden])")
+            ?.getBoundingClientRect();
+          const card = document
+            .querySelector(".tour-card")
+            .getBoundingClientRect();
+          return (
+            ring &&
+            card.width > 0 &&
+            card.right <= innerWidth &&
+            card.bottom <= innerHeight &&
+            ring.bottom <= card.top &&
+            ring.top >= 0
+          );
+        });
+      }
+      if (i === 6 && process.env.TOUR_SCREENSHOT)
+        await p.screenshot({ path: process.env.TOUR_SCREENSHOT });
+      await click(i === 15 ? "Finish" : "Next");
+    }
+    assert.equal(simulations, 0);
+    await p.setViewportSize({ width: 1330, height: 920 });
+    await p.reload();
+    await p.locator(".hero").waitFor();
+    assert.equal(await tour.count(), 0);
     await p.evaluate(() => document.fonts.ready);
+    const restricted = await b.newPage({
+      viewport: { width: 568, height: 320 },
+    });
+    await restricted.addInitScript(() =>
+      Object.defineProperty(window, "localStorage", {
+        get() {
+          throw new Error("Storage blocked");
+        },
+      }),
+    );
+    await restricted.route("**/api/races?**", (r) => r.abort());
+    await restricted.goto(p.url());
+    await restricted.getByRole("button", { name: "Next", exact: true }).click();
+    await restricted.locator(".tour-note").waitFor();
+    await restricted.getByRole("button", { name: "Skip tour" }).click();
+    await restricted.getByRole("button", { name: "Retry" }).waitFor();
+    await restricted.close();
     await check("Strategy");
     const pick = (key) =>
       p.getByLabel("Grand Prix", { exact: true }).selectOption(String(key));
     const season = (year) =>
       p.getByLabel("Season", { exact: true }).selectOption(String(year));
     await pick(9566);
+    await click("Tour");
+    await p.keyboard.press("Escape");
+    await tour.waitFor({ state: "detached" });
+    assert.equal(
+      await p.getByLabel("Grand Prix", { exact: true }).inputValue(),
+      "9566",
+    );
     await p.locator(".controls select").first().selectOption("18");
     await p.locator("select").last().selectOption("42");
     await p.getByText("Plan unavailable").waitFor();
@@ -131,6 +204,7 @@ const { chromium } = require("playwright-core"),
     );
     await pick(9566);
     await p.getByText(/Telemetry unavailable/).waitFor();
+    await p.unroute("**/api/telemetry?**");
     await p.route("**/api/replay?**", (route) => route.fulfill({ json: [] }));
     await pick(9590);
     await p.getByRole("alert").waitFor();
@@ -161,7 +235,23 @@ const { chromium } = require("playwright-core"),
       await p.locator(".ml-panel").waitFor();
       await check("Season" + year);
       await click("Race replay");
-      await p.getByText(/Positions interpolated/).waitFor();
+      if (await p.getByText(/races .*Sensor replay/).count()) {
+        console.log("Checking sensor replay", key);
+        await p
+          .locator(".signal")
+          .waitFor()
+          .catch(async (e) => {
+            console.log(
+              (await p.locator("body").innerText()).slice(0, 800),
+              errors,
+            );
+            throw e;
+          });
+        await p.locator('g[data-position="sensor"]').first().waitFor();
+        await p.getByText("Race checkpoints", { exact: true }).waitFor();
+      } else {
+        await p.getByText(/Positions interpolated/).waitFor();
+      }
       await p.locator(".map svg g").first().waitFor();
       await click("Next lap");
       await check("Track" + year);
@@ -204,6 +294,44 @@ const { chromium } = require("playwright-core"),
     assert.equal(await p.locator('g[data-car="11"]').count(), 0);
     await scrub(2000000);
     await parked.waitFor();
+    await season(2025);
+    for (const [key, code, driver, lap, hold] of [
+      [9971, "TSU", 22, 8, 2300],
+      [10006, "PIA", 81, 20, 2100],
+      [9877, "PIA", 81, 47, 2100],
+    ]) {
+      await pick(key);
+      if (!(await p.getByText(/races .*Sensor replay/).count())) {
+        assert.notEqual(process.env.PITWALL_VERIFY_ALL_SENSORS, "1");
+        continue;
+      }
+      await p.locator(".signal").waitFor();
+      await p.locator(".roster button").filter({ hasText: code }).click();
+      const field = await (
+        await p.request.get(
+          process.env.PITWALL_URL + "/api/replay?session_key=" + key,
+        )
+      ).json();
+      const v = field
+        .find((c) => c.number === driver)
+        .visits.find((v) => v.lap === lap);
+      assert.equal(v.clock_source, "realigned");
+      assert.equal(v.hold, hold);
+      await scrub(v.arrival + 10);
+      const stopped = p.locator(
+        'g[data-car="' +
+          driver +
+          '"][data-status="STOPPED"][data-position="sensor"]',
+      );
+      await stopped.waitFor();
+      const box = await stopped.getAttribute("transform");
+      await scrub(v.arrival + hold - 10);
+      await p.locator('.motionState[data-status="STOPPED"]').waitFor();
+      assert.equal(await stopped.getAttribute("transform"), box);
+      await scrub(v.arrival + hold);
+      await p.locator('.motionState[data-status="IN PIT"]').waitFor();
+      console.log("Checked recorded stop", key, driver, lap);
+    }
     await click("Race weekend");
     await click("Try Austria 2024");
     await p.getByText("RECORDED · 6×").waitFor();

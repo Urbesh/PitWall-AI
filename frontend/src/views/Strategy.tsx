@@ -165,13 +165,13 @@ function Result({ point, race }: { point: Point; race: Race }) {
 export function Strategy({ race }: { race: Race }) {
   const [number, setNumber] = useState(1);
   const [selected, setLap] = useState(0);
-  const [timing, setTiming] = useState(!race.sensors);
+  const [timing, setTiming] = useState(!race.strategy_model);
   const session = race.session_key;
   if (timing)
     return (
       <>
         <ArchivedStrategy race={race} />
-        {race.sensors && (
+        {race.strategy_model && (
           <button onClick={() => setTiming(false)}>
             Return to checkpoint analysis
           </button>

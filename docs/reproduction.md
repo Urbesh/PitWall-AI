@@ -11,7 +11,7 @@ uv sync --frozen
 uv run python scripts/check_notebooks.py 1 4 11
 ~~~
 
-The checker validates notebook structure and executes code cells in order in separate IPython processes. Omit the lesson numbers to run all 22. This works without a notebook server. It uses a noninteractive plotting backend. For interactive figures, open the notebooks in VS Code or Jupyter and select the project environment. Existing notebook files are preserved. Some cells regenerate analysis charts.
+The checker validates notebook structure and executes code cells in order in separate IPython processes. Omit the lesson numbers to run all notebooks. This works without a notebook server. It uses a noninteractive plotting backend. For interactive figures, open the notebooks in VS Code or Jupyter and select the project environment. Existing notebook files are preserved. Some cells regenerate analysis charts.
 
 ## 2. Rebuild the offline experiments
 

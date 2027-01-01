@@ -8,7 +8,44 @@ import {
   type Race,
 } from "../services/api";
 
-export function Duel({ race }: { race: Race }) {
+// Recorded from /simulate with the default pair (4 vs 1), gap 1800 ms,
+// seed 42, 10,000 trials at session 9550. Tours consume no simulation quota.
+const sample: Simulation = {
+  recommended_lap: 59,
+  outcomes: [
+    {
+      box_lap: 59,
+      ahead_pct: 30.349999999999998,
+      mean_gap_s: 1.2590199999999991,
+      mc_se_pp: 0.45976923559542343,
+    },
+    {
+      box_lap: 60,
+      ahead_pct: 23.94,
+      mean_gap_s: 1.760018300000001,
+      mc_se_pp: 0.42671728345592,
+    },
+    {
+      box_lap: 61,
+      ahead_pct: 16.520000000000003,
+      mean_gap_s: 2.461222599999996,
+      mc_se_pp: 0.37136095648304224,
+    },
+    {
+      box_lap: 62,
+      ahead_pct: 9.790000000000001,
+      mean_gap_s: 3.36261729999999,
+      mc_se_pp: 0.29717939026789864,
+    },
+  ],
+};
+export function Duel({
+  race,
+  preview = false,
+}: {
+  race: Race;
+  preview?: boolean;
+}) {
   return (
     <section className="duel">
       <Load
@@ -16,13 +53,21 @@ export function Duel({ race }: { race: Race }) {
           api<DuelDriver[]>("simulate?session_key=" + race.session_key, s)
         }
       >
-        {(grid) => <Match grid={grid} race={race} />}
+        {(grid) => <Match grid={grid} race={race} preview={preview} />}
       </Load>
     </section>
   );
 }
 
-function Match({ grid, race }: { grid: DuelDriver[]; race: Race }) {
+function Match({
+  grid,
+  race,
+  preview,
+}: {
+  grid: DuelDriver[];
+  race: Race;
+  preview: boolean;
+}) {
   const lap = grid[0].lap;
   const preferred = [4, 1, ...grid.map((d) => d.number)].filter(
     (id, i, ids) => ids.indexOf(id) === i && grid.some((d) => d.number === id),
@@ -122,14 +167,16 @@ function Match({ grid, race }: { grid: DuelDriver[]; race: Race }) {
         <Load
           key={[a.number, b.number, trial, run].join(":")}
           get={(s) =>
-            api<Simulation>("simulate", s, {
-              session_key: race.session_key,
-              focus: a.number,
-              opponent: b.number,
-              gap_ms: run,
-              trials: 10000,
-              seed: 42,
-            })
+            preview
+              ? Promise.resolve(sample)
+              : api<Simulation>("simulate", s, {
+                  session_key: race.session_key,
+                  focus: a.number,
+                  opponent: b.number,
+                  gap_ms: run,
+                  trials: 10000,
+                  seed: 42,
+                })
           }
         >
           {(data) => (
