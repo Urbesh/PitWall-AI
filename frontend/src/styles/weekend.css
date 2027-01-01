@@ -131,7 +131,18 @@ header .wrap nav {
 }
 @media (max-width: 600px) {
   .weekend aside {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .weekend aside > div,
+  .wk-sectors,
+  .wk-sectors > div,
+  .wk-top > * {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .weekend .wk-sectors table {
+    font-size: 10px;
   }
   .wk-board {
     padding: 8px;
